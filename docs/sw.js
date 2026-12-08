@@ -1,6 +1,6 @@
 /* Service worker: guarda SÓ os arquivos do próprio app para abrir sem internet.
    Nunca intercepta nem guarda pedidos de outros endereços (API do Google, login): eles passam direto pela rede. */
-var VERSAO='b6d1aa926300';
+var VERSAO='73dc00ebeb35';
 var CACHE='cd-app-'+VERSAO;
 var ARQS=['./','index.html','config.js','shim.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-180.png'];
 self.addEventListener('install',function(e){

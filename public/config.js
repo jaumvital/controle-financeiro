@@ -5,9 +5,9 @@
    - redirectUri: endereço EXATO do app, igual ao cadastrado no Google Cloud (com a barra final).
    - titularPadrao: nome do titular preferido ao sugerir o cartão no mapeamento de faturas (opcional). */
 window.CD_CONFIG={
-  clientId:'',
+  clientId:'876167832473-m6c5t36htg2mo7ucvceov8nj62qupt24.apps.googleusercontent.com',
   spreadsheetId:'',
-  redirectUri:'',
+  redirectUri:'https://jaumvital.github.io/controle-financeiro/',
   scope:'https://www.googleapis.com/auth/spreadsheets',
   titularPadrao:'',
   intervaloLeitura:30000

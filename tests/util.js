@@ -2,7 +2,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const {chromium}=require('playwright');
 const {Planilha,instala}=require('./mock-sheets');
-const DIST=path.join(__dirname,'..','dist','pwa');
+const DIST=path.join(__dirname,'..','docs');
 const TIPOS={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
 
 function servidor(){

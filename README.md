@@ -10,11 +10,11 @@ App de despesas que usa uma **planilha Google como banco de dados**. A mesma pla
 | `src/shim.js` | O banco sobre a planilha: fila no aparelho, envio em série, conflitos, login. |
 | `public/config.js` | Client ID, ID da planilha, endereço do app. **Público.** |
 | `public/sw.js`, `public/manifest.webmanifest` | Service worker e manifesto. |
-| `tools/build.js` | Gera `dist/pwa/` (publicar no GitHub Pages) e `dist/artefato/index.html`. |
+| `tools/build.js` | Gera `docs/` (publicar no GitHub Pages) e `dist/artefato/index.html`. |
 | `tests/` | Testes com Playwright e a API do Sheets simulada. |
 
 ```bash
-node tools/build.js          # gera dist/
+node tools/build.js          # gera docs/ e dist/artefato/
 node tests/testes.js         # roda os testes (SO=5 node tests/testes.js roda só o 5)
 ```
 

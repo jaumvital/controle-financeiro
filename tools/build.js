@@ -1,5 +1,5 @@
 /* Monta as duas saídas a partir de src/app.html + src/shim.js:
-   - dist/pwa/      → vai para o GitHub Pages (index.html, config.js, shim.js, sw.js, manifest, ícones)
+   - docs/          → publicado pelo GitHub Pages (branch main, pasta /docs) (index.html, config.js, shim.js, sw.js, manifest, ícones)
    - dist/artefato/index.html → para publicar no claude.ai (config e shim embutidos; usa o conector Google Sheets)
    Uso: node tools/build.js [--planilha-artefato ID]   (o ID do artefato também pode vir de config.artefato.json, fora do git) */
 'use strict';
@@ -20,7 +20,7 @@ function insereNoHead(h,trecho){
 }
 
 /* ---------- PWA ---------- */
-const pwaDir=path.join(R,'dist/pwa');
+const pwaDir=path.join(R,'docs');
 fs.rmSync(pwaDir,{recursive:true,force:true});fs.mkdirSync(path.join(pwaDir,'icons'),{recursive:true});
 const CSP="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://sheets.googleapis.com; form-action 'none'; base-uri 'self'; object-src 'none'";
 let pwa=insereNoHead(app,
@@ -59,5 +59,5 @@ fs.writeFileSync(path.join(artDir,'index.html'),art);
     await p.screenshot({path:path.join(pwaDir,'icons',`icon-${n}.png`),omitBackground:false});
   }
   await b.close();
-  console.log('ok: dist/pwa (versão '+ver+'), dist/artefato/index.html'+(idArt?'':' (SEM ID de planilha: rode com --planilha-artefato ID)'));
+  console.log('ok: docs (versão '+ver+'), dist/artefato/index.html'+(idArt?'':' (SEM ID de planilha: rode com --planilha-artefato ID)'));
 })().catch(e=>{console.error(e);process.exit(1)});
