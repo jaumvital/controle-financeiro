@@ -32,6 +32,7 @@ async function abre(opc={}){
   const ctx=await b.newContext({serviceWorkers:opc.sw?'allow':'block',viewport:{width:390,height:844},locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
   const pl=opc.planilha||new Planilha();if(!opc.planilha)pl.semear(semente());
   await instala(ctx,pl);
+  if(opc.config)await ctx.route('**/config.js',r=>r.fulfill({status:200,contentType:'text/javascript',body:"window.CD_CONFIG=Object.assign({clientId:'cid-teste',spreadsheetId:'PLANILHA-TESTE',intervaloLeitura:10000},"+JSON.stringify(opc.config)+");"}));
   if(opc.token!==false)await ctx.addInitScript(()=>{if(!localStorage.getItem('cd_token'))localStorage.setItem('cd_token',JSON.stringify({t:'TOKEN-TESTE',exp:Date.now()+3600e3}))});
   const pg=await ctx.newPage();
   const erros=[];pg.on('pageerror',e=>erros.push(e.message));pg.on('console',m=>{if(m.type()==='error')erros.push(m.text())});

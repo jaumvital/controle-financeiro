@@ -56,6 +56,7 @@ async function instala(context,pl){
     const falha=f>=0?pl.falhas.splice(f,1)[0]:null;
     pl.log.push({tipo,range,falha:falha&&falha.tipo});
     if(pl.semRede||(falha&&falha.tipo==='rede'))return route.abort('internetdisconnected');
+    if(falha&&falha.tipo==='lento'){await new Promise(r=>setTimeout(r,falha.ms||4000));return route.abort('timedout').catch(()=>{})}
     if(falha&&falha.tipo==='401')return route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:{code:401,message:'Invalid Credentials'}})});
     if(falha&&falha.tipo==='500')return route.fulfill({status:500,contentType:'application/json',body:'{}'});
     if(req.headers()['authorization']!=='Bearer TOKEN-TESTE')return route.fulfill({status:401,body:'{}'});

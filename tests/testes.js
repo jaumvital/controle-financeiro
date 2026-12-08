@@ -279,6 +279,45 @@ async function editaPrevisto(pg,desc,valor){
     await ctx.close();
   });
 
+  await caso('13. Pendência presa: alerta fixo, exportar e importar num app novo sem duplicar',async()=>{
+    const pl=new Planilha();pl.semear(semente());
+    const t=await abre(Object.assign({planilha:pl,config:{alertaPendenciaMin:0.05}},o));   /* alerta após 3 s no teste; 5 min no app */
+    pl.semRede=true;
+    await novoLancamento(t.pg,'12,34','Presa 1');
+    await t.pg.waitForFunction(()=>/ainda NÃO chegaram/.test((document.getElementById('cd-sync')||{}).textContent||''),null,{timeout:20000});
+    const dl=t.pg.waitForEvent('download');
+    await t.pg.click('#cd-sync button:has-text("Exportar pendências")');
+    const arq=await (await dl).path();const conteudo=require('fs').readFileSync(arq,'utf8');
+    const j=JSON.parse(conteudo);assert.strictEqual(j.tipo,'pendencias');assert.strictEqual(j.ops.length,1);
+    await t.fecha();
+    /* "reinstalação": aparelho novo, sem fila; a planilha já tem a alteração? Não: rede caiu. Importa e envia. */
+    pl.semRede=false;
+    const t2=await abre(Object.assign({planilha:pl},o));
+    const r=await t2.pg.evaluate(tx=>CDSync.importar(tx),conteudo);assert.strictEqual(r.novas,1);
+    await esperaFila(t2.pg);
+    assert.strictEqual(lanc(pl,'Presa 1').length,1);
+    /* importar de novo o mesmo arquivo não duplica (o ID já existe na planilha) */
+    await t2.pg.evaluate(tx=>CDSync.importar(tx),conteudo);await esperaFila(t2.pg);
+    assert.strictEqual(lanc(pl,'Presa 1').length,1);
+    /* pela tela: o botão Importar do cartão da planilha existe */
+    assert.strictEqual(await t2.pg.locator('#esp-importar').count(),1);
+    await t2.fecha();
+  });
+
+  await caso('14. Uma leitura lenta do Google, sem pendências, não acende o aviso; com pendência, avisa',async()=>{
+    const t=await abre(Object.assign({config:{tempoLimite:1500}},o));
+    t.pl.falhas.push({op:'get',tipo:'lento',ms:3000});
+    await t.pg.evaluate(()=>CDSync.agora(true));
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='offline');
+    assert.ok(await t.pg.evaluate(()=>document.getElementById('cd-sync').hidden),'faixa escondida após 1 falha de leitura');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='ok',null,{timeout:15000});
+    t.pl.semRede=true;
+    await novoLancamento(t.pg,'5,00','Com pendência');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='offline');
+    assert.ok(!(await t.pg.evaluate(()=>document.getElementById('cd-sync').hidden)),'faixa visível com pendência');
+    t.pl.semRede=false;await t.fecha();
+  });
+
   await b.close();s.close();
   const falhas=R.filter(r=>r[1]!=='OK');
   console.log('\n'+R.length+' testes, '+(R.length-falhas.length)+' ok, '+falhas.length+' falharam');

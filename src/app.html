@@ -1132,6 +1132,8 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
         <h2 style="margin:0">Planilha Google (banco de dados)</h2>
         <p id="esp-status" class="nota-p" role="status" aria-live="polite">Planilha: aguardando conexão…</p>
         <div class="bar-acoes"><a class="btn-link" id="esp-abrir" href="#" target="_blank" rel="noopener">Abrir planilha</a><button type="button" id="esp-sync">Sincronizar agora</button><button type="button" id="esp-sair" hidden>Desconectar</button></div>
+        <div class="bar-acoes"><button type="button" id="esp-exportar">Exportar pendências</button><button type="button" id="esp-importar">Importar pendências</button><input type="file" id="esp-importar-arq" accept=".json,application/json" hidden></div>
+        <p class="nota-p">Se uma alteração ficar presa neste aparelho, exporte as pendências antes de apagar o app ou os dados do site. Num aparelho ou app novo, conecte-se e importe o arquivo: os IDs são os mesmos, então nada é duplicado.</p>
         <p class="nota-p">Os dados ficam na planilha. Cada alteração aparece na tela na hora, fica guardada neste aparelho e é enviada à planilha em ordem; só sai da fila depois que a planilha confirma. O app relê a planilha a cada 30 segundos com a tela aberta e ao voltar para ele. Não edite as colunas chave, versao e doc_json à mão.</p>
         <div id="esp-migra" hidden>
           <p class="nota-p"><b>Cópia única:</b> copia tudo do banco antigo do claude.ai para a planilha. Só roda com a aba "Dados" vazia e confere as contagens no final.</p>
@@ -5447,6 +5449,16 @@ function espInicia(){
   var cfg=window.CD_CONFIG||{},ab=$('esp-abrir');
   if(ab){if(cfg.spreadsheetId)ab.href='https://docs.google.com/spreadsheets/d/'+encodeURIComponent(cfg.spreadsheetId)+'/edit';else ab.hidden=true}
   var b=$('esp-sync');if(b)b.addEventListener('click',function(){S.agora(true)});
+  var ex=$('esp-exportar');if(ex)ex.addEventListener('click',function(){S.exportar().then(function(){aviso('Pendências exportadas.')},function(e){if(!(e&&e.code==='declined'))aviso('Não consegui exportar: '+(e&&e.message||e))})});
+  var im=$('esp-importar'),ia=$('esp-importar-arq');
+  if(im&&ia){
+    im.addEventListener('click',function(){ia.value='';ia.click()});
+    ia.addEventListener('change',async function(){
+      var f=ia.files&&ia.files[0];if(!f)return;
+      try{var r=await S.importar(await f.text());aviso(r.novas?r.novas+' alteração(ões) importada(s); serão enviadas à planilha.'+(r.iguais?' '+r.iguais+' já estavam na fila.':''):'Nada novo: essas alterações já estavam na fila.')}
+      catch(e){aviso('Não consegui importar: '+(e&&e.message||e))}
+    });
+  }
   var sa=$('esp-sair');if(sa&&S.modo==='pwa')sa.addEventListener('click',function(){S.sair()});
   S.onEstado(function(e){
     var p=$('esp-status');if(p){p.textContent=e.texto;p.classList.toggle('esp-erro',e.fase==='erro'||e.conflitos>0||e.duplicados.length>0)}

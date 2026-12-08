@@ -56,7 +56,7 @@ var dups=[];           /* [{chave, linhas:[...]}] */
 var ruins=[];          /* linhas com doc_json ilegível */
 var est={fase:'iniciando',msg:'',ult:null};
 var ouvintes=[],ouvEst=[],sujo=true,vista=null;
-var rodando=false,desde=0,deNovo=false,espera=0,tmRetry=null,tmPoll=null,seqOp=0;
+var falhas=0,rodando=false,desde=0,deNovo=false,espera=0,tmRetry=null,tmPoll=null,seqOp=0;
 function clone(o){return o==null?o:JSON.parse(JSON.stringify(o))}
 function agoraIso(){return new Date().toISOString()}
 function novoIdLocal(){
@@ -185,7 +185,7 @@ function transporteRest(){
   function req(met,cam,corpo){
     var tk=Auth.token();
     if(!tk)return Promise.reject(erroT('auth','Conecte-se com a sua conta Google.'));
-    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},25000);
+    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},+CFG.tempoLimite||25000);
     return fetch(BASE+encodeURIComponent(PLANILHA)+cam,{method:met,headers:Object.assign({Authorization:'Bearer '+tk},corpo?{'Content-Type':'application/json'}:{}),body:corpo?JSON.stringify(corpo):undefined,signal:ctl?ctl.signal:undefined,cache:'no-store'})
       .then(function(r){
         clearTimeout(tm);
@@ -199,7 +199,7 @@ function transporteRest(){
         clearTimeout(tm);
         var ab=e&&e.name==='AbortError';
         /* guarda o motivo técnico exato: ajuda a separar "sem rede" de bloqueio do navegador ou do service worker */
-        throw erroT('rede',ab?'O Google não respondeu em 25 segundos.':(navigator.onLine===false?'Sem conexão com a internet.':'Não consegui falar com o Google (a rede parece ligada).'),
+        throw erroT('rede',ab?'O Google não respondeu a tempo.':(navigator.onLine===false?'Sem conexão com a internet.':'Não consegui falar com o Google (a rede parece ligada).'),
           {tec:(e&&e.name||'erro')+': '+(e&&e.message||'')+' · online='+navigator.onLine+' · sw='+(!!(navigator.serviceWorker&&navigator.serviceWorker.controller))+' · '+met+' '+cam.split('?')[0].slice(0,40)});
       });
   }
@@ -351,7 +351,7 @@ function drena(){
     });
   }).then(function(){
     espera=0;
-    return (gravou?marcaRev():Promise.resolve()).then(function(){return (gravou||forcaLeitura)?lerTudo(true):lerTudo(false)}).then(function(){forcaLeitura=false;est.fase='ok';est.msg='';est.ult=new Date()});
+    return (gravou?marcaRev():Promise.resolve()).then(function(){return (gravou||forcaLeitura)?lerTudo(true):lerTudo(false)}).then(function(){forcaLeitura=false;falhas=0;est.fase='ok';est.msg='';est.ult=new Date()});
   }).catch(function(e){
     tratarErro(e);
   }).then(function(){
@@ -361,7 +361,7 @@ function drena(){
 }
 var forcaLeitura=false;
 function tratarErro(e){
-  e=e||{};
+  e=e||{};falhas++;
   if(e.tipo==='auth'){est.fase='auth';est.msg=e.message;return}
   if(e.tipo==='perm'||e.tipo==='dados'){est.fase='erro';est.msg=e.message;return}
   est.fase='offline';est.msg=e.message||'Sem conexão.';
@@ -375,8 +375,8 @@ function tratarErro(e){
 function ciclo(forcar){
   if(rodando||!podeEnviar()){estado();return Promise.resolve()}
   if(proxima())return drena();
-  rodando=true;desde=Date.now();
-  return lerTudo(!!forcar).then(function(){est.fase=(fila.some(function(o){return o.st!=='pend'}))?'atencao':'ok';est.msg='';est.ult=new Date();espera=0},tratarErro)
+  rodando=true;desde=Date.now();est.tent=new Date();
+  return lerTudo(!!forcar).then(function(){falhas=0;est.fase=(fila.some(function(o){return o.st!=='pend'}))?'atencao':'ok';est.msg='';est.ult=new Date();espera=0},tratarErro)
     .then(function(){rodando=false;estado();if(deNovo)agendaEnvio(100)});
 }
 function agendaPoll(){clearTimeout(tmPoll);tmPoll=setTimeout(function(){if(document.visibilityState!=='hidden')ciclo(false).then(agendaPoll);else agendaPoll()},INTERVALO)}
@@ -433,6 +433,12 @@ if(MODO==='pwa'){
 }
 
 /* ---------- estado e faixa de sincronização na tela ---------- */
+/* pendência presa: alteração que está há mais de N minutos só neste aparelho */
+var PRESA_MS=Math.max(0.02,+CFG.alertaPendenciaMin||5)*60000;
+function maisAntiga(){var t=null;fila.forEach(function(o){var x=Date.parse(o.em);if(!isNaN(x)&&(t===null||x<t))t=x});return t}
+function presa(){var t=maisAntiga();return t!==null&&Date.now()-t>PRESA_MS}
+function minutos(ms){var m=Math.round(ms/60000);return m<1?'menos de 1 min':m<120?m+' min':Math.round(m/60)+' h'}
+setInterval(function(){if(fila.length)desenha()},5000);
 function contagem(){var c={pend:0,conf:0,erro:0};fila.forEach(function(o){if(o.st==='pend')c.pend++;else if(o.st==='conflito')c.conf++;else c.erro++});return c}
 function texto(){
   var c=contagem(),f=est.fase,t;
@@ -449,7 +455,9 @@ function estado(){emite();desenha()}
 function emite(){var e=publico();ouvEst.slice().forEach(function(f){try{f(e)}catch(x){}})}
 function publico(){var c=contagem();return{modo:MODO,fase:est.fase,texto:texto(),pendentes:c.pend,conflitos:c.conf,erros:c.erro,duplicados:dups.slice(),conectado:MODO!=='pwa'||!!Auth.token(),ultima:est.ult}}
 
-var CSS='.cd-sync{display:grid;gap:8px;border-radius:16px;padding:10px 12px;font-size:13.5px;background:#fff;border:1px solid var(--line,#E5EAED);border-left:4px solid var(--accent,#0B6257);color:var(--fg,#243746)}'+
+var CSS='#cd-sync{display:block!important;grid-column:1/-1}#cd-sync>*+*{margin-top:8px}#cd-sync[hidden]{display:none!important}.cd-sync .cd-forte{font-weight:600}'+
+ '.cd-sync details summary{cursor:pointer;font-size:12px;color:var(--muted,#6E7C87)}'+
+ '.cd-sync{display:grid;gap:8px;border-radius:16px;padding:10px 12px;font-size:13.5px;background:#fff;border:1px solid var(--line,#E5EAED);border-left:4px solid var(--accent,#0B6257);color:var(--fg,#243746)}'+
  '.cd-sync.alerta{border-left-color:#E9A23B;background:#FFF8EC}.cd-sync.ruim{border-left-color:#E5584A;background:#FDF0EE}'+
  '.cd-sync .cd-l{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cd-sync .cd-l>span{flex:1;min-width:160px}'+
  '.cd-sync button{border:0;border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:600;background:#EEF2F4;color:var(--fg,#243746);cursor:pointer}'+
@@ -475,17 +483,25 @@ function desenha(){
     alvo.insertBefore(caixa,alvo.firstChild);
   }
   var c=contagem(),f=est.fase,semLogin=MODO==='pwa'&&!Auth.token();
-  var mostrar=semLogin||!PLANILHA||c.pend>0&&(f!=='ok'&&f!=='enviando')||c.conf||c.erro||dups.length||ruins.length||f==='erro'||f==='auth'||(f==='offline');
+  var pr=presa();
+  /* falha só de leitura, sem nada pendente: só avisa se repetir (3 seguidas); uma leitura lenta não é alarme */
+  var offRelevante=f==='offline'&&(c.pend>0||falhas>=3);
+  var mostrar=pr||semLogin||!PLANILHA||c.pend>0&&(f!=='ok'&&f!=='enviando')||c.conf||c.erro||dups.length||ruins.length||f==='erro'||f==='auth'||offRelevante;
   caixa.hidden=!mostrar;if(!mostrar)return;
-  caixa.className='cd-sync'+((c.conf||c.erro||dups.length||f==='erro')?' ruim':(semLogin||f==='offline'||f==='auth'?' alerta':''));
+  caixa.className='cd-sync'+((pr||c.conf||c.erro||dups.length||f==='erro')?' ruim':(semLogin||f==='offline'||f==='auth'?' alerta':''));
   caixa.textContent='';
+  if(pr){
+    var pa=el('div','cd-forte','Atenção: '+fila.length+' alteração(ões) feitas há '+minutos(Date.now()-maisAntiga())+' ainda NÃO chegaram à planilha. Estão guardadas só neste aparelho: não apague o app nem os dados do site. Exporte as pendências para ter uma cópia.');
+    caixa.append(pa);
+  }
   var l=el('div','cd-l');l.append(el('span',null,texto()));
   if(MODO==='pwa'&&(semLogin||f==='auth'))l.append(bt(Auth.jaConectou()?'Reconectar':'Conectar com Google',function(){Auth.conectar()},true));
   else if(f==='offline'||f==='erro'||c.pend)l.append(bt('Tentar agora',function(){espera=0;CDSync.agora(true)}));
   caixa.append(l);
+  if(fila.length){var ex=el('div','cd-l');ex.append(bt('Exportar pendências ('+fila.length+')',function(){exportar().catch(function(e){if(!(e&&e.code==='declined'))alert('Não consegui exportar: '+(e&&e.message||e))})},pr));caixa.append(ex)}
   if(f==='offline'&&(est.tec||est.tent)){
     var hr=function(d){return d?new Date(d).toLocaleTimeString('pt-BR'):'—'};
-    var dt=el('div','cd-d');
+    var dt=el('details','cd-d');dt.append(el('summary',null,'Detalhes'));
     dt.append(el('div',null,'Última tentativa: '+hr(est.tent)+(est.prox>Date.now()?' · próxima: '+hr(est.prox):'')));
     if(est.tec)dt.append(el('div',null,'Detalhe técnico: '+est.tec));
     caixa.append(dt);
@@ -523,6 +539,35 @@ var DOWNLOADS={save:function(o){
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);return Promise.resolve();
 }};
+
+/* ---------- exportar e importar pendências (cópia de segurança da fila) ---------- */
+function exportar(){
+  var d=new Date(),p=function(n){return String(n).padStart(2,'0')};
+  var nome='pendencias-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.json';
+  var conteudo=JSON.stringify({app:'controle-financeiro',tipo:'pendencias',formato:1,exportado_em:d.toISOString(),planilha:PLANILHA,ops:clone(fila)},null,1);
+  var dl=MODO==='pwa'?Promise.resolve(DOWNLOADS):NATIVO('downloads');
+  return dl.then(function(x){if(!x)throw new Error('baixar arquivos não está disponível aqui');return x.save({filename:nome,data:conteudo})});
+}
+/* reenfileira as alterações de um arquivo exportado. Os IDs são os mesmos: o que já chegou à planilha não duplica. */
+function importar(texto){
+  return pronto.then(function(){
+    var j;try{j=JSON.parse(texto)}catch(e){throw new Error('arquivo inválido')}
+    if(!j||j.tipo!=='pendencias'||!Array.isArray(j.ops))throw new Error('este arquivo não é uma exportação de pendências');
+    if(j.planilha&&PLANILHA&&j.planilha!==PLANILHA)throw new Error('o arquivo é de outra planilha');
+    var novas=0,iguais=0;
+    j.ops.forEach(function(o){
+      if(!o||!o.chave||!/^[^/]+\/[^/]+$/.test(o.chave)||(o.k!=='set'&&o.k!=='update'))return;
+      if(fila.some(function(x){return x.chave===o.chave&&x.em===o.em&&x.k===o.k}))return void iguais++;
+      var antes=fila.some(function(x){return x.chave===o.chave});
+      /* edição importada vale sobre a versão que este aparelho conhece agora (é a sua edição sendo restaurada) */
+      var n={n:++seqOp,k:o.k,chave:o.chave,st:'pend',tent:0,em:o.em||agoraIso(),base:o.k==='set'?(antes?'enc':(cache[o.chave]?cache[o.chave].v:'novo')):(antes?'enc':(cache[o.chave]?cache[o.chave].v:'novo'))};
+      if(o.k==='set')n.d=clone(o.d);else n.p=clone(o.p);
+      if(o.k==='set'&&cache[o.chave]&&!antes)n.base='novo';
+      fila.push(n);novas++;
+    });
+    return gravaFila().then(function(){avisa();estado();agendaEnvio(50);return{novas:novas,iguais:iguais}});
+  });
+}
 
 /* ---------- cópia única do banco do claude.ai para a planilha (só no artefato) ---------- */
 function migrar(nomes,prog){
@@ -578,6 +623,7 @@ var CDSync={
     return Promise.all(p).catch(function(){}).then(function(){location.reload()});
   },
   conectar:function(){Auth.conectar()},
+  exportar:exportar,importar:importar,
   sair:function(){Auth.esquece();estado()},
   resolver:resolve,
   migrar:migrar,
