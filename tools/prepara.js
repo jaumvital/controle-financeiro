@@ -31,6 +31,7 @@ corta('      <div class="card2">\n        <h2 style="margin:0">Planilha Google (
         <p id="esp-status" class="nota-p" role="status" aria-live="polite">Planilha: aguardando conexão…</p>
         <div class="bar-acoes"><a class="btn-link" id="esp-abrir" href="#" target="_blank" rel="noopener">Abrir planilha</a><button type="button" id="esp-sync">Sincronizar agora</button><button type="button" id="esp-sair" hidden>Desconectar</button></div>
         <div class="bar-acoes"><button type="button" id="esp-exportar">Exportar pendências</button><button type="button" id="esp-importar">Importar pendências</button><input type="file" id="esp-importar-arq" accept=".json,application/json" hidden></div>
+        <div class="bar-acoes"><button type="button" id="esp-semsw" hidden>Diagnóstico: desligar modo offline</button></div>
         <p class="nota-p">Se uma alteração ficar presa neste aparelho, exporte as pendências antes de apagar o app ou os dados do site. Num aparelho ou app novo, conecte-se e importe o arquivo: os IDs são os mesmos, então nada é duplicado.</p>
         <p class="nota-p">Os dados ficam na planilha. Cada alteração aparece na tela na hora, fica guardada neste aparelho e é enviada à planilha em ordem; só sai da fila depois que a planilha confirma. O app relê a planilha a cada 30 segundos com a tela aberta e ao voltar para ele. Não edite as colunas chave, versao e doc_json à mão.</p>
         <div id="esp-migra" hidden>
@@ -72,6 +73,15 @@ function espInicia(){
       var f=ia.files&&ia.files[0];if(!f)return;
       try{var r=await S.importar(await f.text());aviso(r.novas?r.novas+' alteração(ões) importada(s); serão enviadas à planilha.'+(r.iguais?' '+r.iguais+' já estavam na fila.':''):'Nada novo: essas alterações já estavam na fila.')}
       catch(e){aviso('Não consegui importar: '+(e&&e.message||e))}
+    });
+  }
+  var ss=$('esp-semsw');
+  if(ss&&S.modo==='pwa'){
+    var semsw=function(){try{return localStorage.getItem('cd_sem_sw')==='1'}catch(e){return false}};
+    ss.hidden=false;ss.textContent=semsw()?'Religar modo offline (diagnóstico ligado)':'Diagnóstico: desligar modo offline';
+    ss.addEventListener('click',function(){
+      try{if(semsw())localStorage.removeItem('cd_sem_sw');else localStorage.setItem('cd_sem_sw','1')}catch(e){}
+      S.reiniciar();
     });
   }
   var sa=$('esp-sair');if(sa&&S.modo==='pwa')sa.addEventListener('click',function(){S.sair()});

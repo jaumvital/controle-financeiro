@@ -185,7 +185,8 @@ function transporteRest(){
   function req(met,cam,corpo){
     var tk=Auth.token();
     if(!tk)return Promise.reject(erroT('auth','Conecte-se com a sua conta Google.'));
-    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},+CFG.tempoLimite||25000);
+    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},+CFG.tempoLimite||12000);
+    ctlAtual=ctl;
     return fetch(BASE+encodeURIComponent(PLANILHA)+cam,{method:met,headers:Object.assign({Authorization:'Bearer '+tk},corpo?{'Content-Type':'application/json'}:{}),body:corpo?JSON.stringify(corpo):undefined,signal:ctl?ctl.signal:undefined,cache:'no-store'})
       .then(function(r){
         clearTimeout(tm);
@@ -361,12 +362,16 @@ function drena(){
 }
 var forcaLeitura=false;
 function tratarErro(e){
-  e=e||{};falhas++;
+  e=e||{};
+  /* pedido cancelado porque você voltou ao app: não conta como falha, refaz já */
+  if(interrompido){interrompido=false;est.fase='ok';agendaEnvio(300);return}
+  falhas++;
   if(e.tipo==='auth'){est.fase='auth';est.msg=e.message;return}
   if(e.tipo==='perm'||e.tipo==='dados'){est.fase='erro';est.msg=e.message;return}
   est.fase='offline';est.msg=e.message||'Sem conexão.';
   est.tec=e.tec||(e.message?String(e.message).slice(0,160):'')||String(e).slice(0,160);
-  espera=Math.min(60000,espera?espera*2:3000);
+  /* primeira falha: nova tentativa em ~1 s (no iPhone, pedidos às vezes ficam pendurados uma vez e passam na seguinte) */
+  espera=falhas<=1?1000:Math.min(60000,espera?espera*2:3000);
   var ms=Math.max(espera,e.espera||0)+Math.random()*1500;est.prox=Date.now()+ms;
   agendaEnvio(ms);
 }
@@ -380,7 +385,13 @@ function ciclo(forcar){
     .then(function(){rodando=false;estado();if(deNovo)agendaEnvio(100)});
 }
 function agendaPoll(){clearTimeout(tmPoll);tmPoll=setTimeout(function(){if(document.visibilityState!=='hidden')ciclo(false).then(agendaPoll);else agendaPoll()},INTERVALO)}
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')ciclo(false)});
+var ctlAtual=null,interrompido=false;
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState!=='visible')return;
+  /* o iOS congela pedidos quando o app vai para segundo plano: ao voltar, cancela o que estiver pendurado e refaz */
+  if(rodando&&ctlAtual&&Date.now()-desde>4000){interrompido=true;try{ctlAtual.abort()}catch(e){}return}
+  ciclo(false);
+});
 window.addEventListener('online',function(){espera=0;agendaEnvio(200)});
 
 /* ---------- resolução de conflitos e erros ---------- */

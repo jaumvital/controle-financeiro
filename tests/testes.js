@@ -318,6 +318,21 @@ async function editaPrevisto(pg,desc,valor){
     t.pl.semRede=false;await t.fecha();
   });
 
+  await caso('15. Diagnóstico: desligar o modo offline remove o service worker e o app continua sincronizando; religar volta',async()=>{
+    const t=await abre(Object.assign({sw:true},o));
+    await t.pg.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>!!r));
+    await t.pg.evaluate(()=>document.querySelector('.nav button:last-child').click());
+    await t.pg.evaluate(()=>{const b=document.getElementById('esp-semsw');b.scrollIntoView();b.click()});
+    await t.pg.waitForLoadState('load');await t.pg.waitForFunction(()=>window.CDSync&&CDSync.estado().ultima,null,{timeout:15000});
+    await t.pg.waitForTimeout(800);
+    assert.strictEqual(await t.pg.evaluate(()=>navigator.serviceWorker.getRegistrations().then(r=>r.length)),0,'sem service worker');
+    await novoLancamento(t.pg,'7,00','Sem SW');await esperaFila(t.pg);
+    assert.strictEqual(lanc(t.pl,'Sem SW').length,1);
+    await t.pg.evaluate(()=>{localStorage.removeItem('cd_sem_sw')});await t.pg.reload();
+    await t.pg.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>!!r),null,{timeout:15000});
+    await t.fecha();
+  });
+
   await b.close();s.close();
   const falhas=R.filter(r=>r[1]!=='OK');
   console.log('\n'+R.length+' testes, '+(R.length-falhas.length)+' ok, '+falhas.length+' falharam');

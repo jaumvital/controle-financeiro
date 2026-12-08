@@ -29,7 +29,10 @@ let pwa=insereNoHead(app,
   '<meta name="theme-color" content="#0B6257"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
   '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Despesas"><meta name="referrer" content="no-referrer">');
 pwa=insereAntesDoApp(pwa,'<script src="config.js"></script>\n<script src="shim.js"></script>\n'+
-  "<script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>\n");
+  "<script>/* cd_sem_sw=1: diagnóstico, roda sem a cópia offline (service worker) */\n"+
+  "if('serviceWorker' in navigator){var semSW=false;try{semSW=localStorage.getItem('cd_sem_sw')==='1'}catch(e){}\n"+
+  " if(semSW)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})});\n"+
+  " else window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});}</script>\n");
 fs.writeFileSync(path.join(pwaDir,'index.html'),pwa);
 fs.writeFileSync(path.join(pwaDir,'shim.js'),shim);
 fs.writeFileSync(path.join(pwaDir,'config.js'),cfgPub);
