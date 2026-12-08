@@ -56,7 +56,7 @@ var dups=[];           /* [{chave, linhas:[...]}] */
 var ruins=[];          /* linhas com doc_json ilegível */
 var est={fase:'iniciando',msg:'',ult:null};
 var ouvintes=[],ouvEst=[],sujo=true,vista=null;
-var rodando=false,deNovo=false,espera=0,tmRetry=null,tmPoll=null,seqOp=0;
+var rodando=false,desde=0,deNovo=false,espera=0,tmRetry=null,tmPoll=null,seqOp=0;
 function clone(o){return o==null?o:JSON.parse(JSON.stringify(o))}
 function agoraIso(){return new Date().toISOString()}
 function novoIdLocal(){
@@ -195,7 +195,13 @@ function transporteRest(){
         if(r.status===429||r.status>=500)throw erroT('rede','O Google está ocupado ('+r.status+'). Tento de novo em instantes.');
         if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){throw erroT('dados','O Google recusou ('+r.status+'): '+((j.error&&j.error.message)||''))});
         return r.json();
-      },function(e){clearTimeout(tm);throw erroT('rede','Sem conexão com a internet.')});
+      },function(e){
+        clearTimeout(tm);
+        var ab=e&&e.name==='AbortError';
+        /* guarda o motivo técnico exato: ajuda a separar "sem rede" de bloqueio do navegador ou do service worker */
+        throw erroT('rede',ab?'O Google não respondeu em 25 segundos.':(navigator.onLine===false?'Sem conexão com a internet.':'Não consegui falar com o Google (a rede parece ligada).'),
+          {tec:(e&&e.name||'erro')+': '+(e&&e.message||'')+' · online='+navigator.onLine+' · sw='+(!!(navigator.serviceWorker&&navigator.serviceWorker.controller))+' · '+met+' '+cam.split('?')[0].slice(0,40)});
+      });
   }
   function enc(r){return encodeURIComponent(r)}
   return{
@@ -288,7 +294,7 @@ function podeEnviar(){if(!PLANILHA)return false;if(MODO==='pwa'&&!Auth.token())r
 function drena(){
   if(rodando){deNovo=true;return Promise.resolve()}
   if(!podeEnviar()){estado();return Promise.resolve()}
-  rodando=true;deNovo=false;var gravou=false;
+  rodando=true;desde=Date.now();est.tent=new Date();deNovo=false;var gravou=false;
   return pronto.then(function(){
     if(!proxima())return null;
     est.fase='enviando';emite();
@@ -359,15 +365,17 @@ function tratarErro(e){
   if(e.tipo==='auth'){est.fase='auth';est.msg=e.message;return}
   if(e.tipo==='perm'||e.tipo==='dados'){est.fase='erro';est.msg=e.message;return}
   est.fase='offline';est.msg=e.message||'Sem conexão.';
+  est.tec=e.tec||(e.message?String(e.message).slice(0,160):'')||String(e).slice(0,160);
   espera=Math.min(60000,espera?espera*2:3000);
-  agendaEnvio(Math.max(espera,e.espera||0)+Math.random()*1500);
+  var ms=Math.max(espera,e.espera||0)+Math.random()*1500;est.prox=Date.now()+ms;
+  agendaEnvio(ms);
 }
 
 /* leitura periódica: com o app visível, a cada INTERVALO; ao voltar ao app; quando a rede volta */
 function ciclo(forcar){
   if(rodando||!podeEnviar()){estado();return Promise.resolve()}
   if(proxima())return drena();
-  rodando=true;
+  rodando=true;desde=Date.now();
   return lerTudo(!!forcar).then(function(){est.fase=(fila.some(function(o){return o.st!=='pend'}))?'atencao':'ok';est.msg='';est.ult=new Date();espera=0},tratarErro)
     .then(function(){rodando=false;estado();if(deNovo)agendaEnvio(100)});
 }
@@ -475,6 +483,14 @@ function desenha(){
   if(MODO==='pwa'&&(semLogin||f==='auth'))l.append(bt(Auth.jaConectou()?'Reconectar':'Conectar com Google',function(){Auth.conectar()},true));
   else if(f==='offline'||f==='erro'||c.pend)l.append(bt('Tentar agora',function(){espera=0;CDSync.agora(true)}));
   caixa.append(l);
+  if(f==='offline'&&(est.tec||est.tent)){
+    var hr=function(d){return d?new Date(d).toLocaleTimeString('pt-BR'):'—'};
+    var dt=el('div','cd-d');
+    dt.append(el('div',null,'Última tentativa: '+hr(est.tent)+(est.prox>Date.now()?' · próxima: '+hr(est.prox):'')));
+    if(est.tec)dt.append(el('div',null,'Detalhe técnico: '+est.tec));
+    caixa.append(dt);
+    if(MODO==='pwa'&&navigator.onLine!==false){var a3=el('div','cd-l');a3.append(bt('Reiniciar o app (mantém as pendências)',function(){CDSync.reiniciar()}));caixa.append(a3)}
+  }
   fila.forEach(function(o){
     if(o.st==='pend')return;
     var b=el('div','cd-c');
@@ -548,7 +564,19 @@ var CDSync={
   modo:MODO,planilha:PLANILHA,
   estado:publico,
   onEstado:function(f){ouvEst.push(f);try{f(publico())}catch(e){}return function(){var i=ouvEst.indexOf(f);if(i>=0)ouvEst.splice(i,1)}},
-  agora:function(forcar){espera=0;return proxima()?drena():ciclo(forcar!==false)},
+  agora:function(forcar){
+    espera=0;
+    /* envio preso há mais de 1 minuto (pedido que nunca respondeu): libera para tentar de novo */
+    if(rodando&&Date.now()-desde>60000){rodando=false;est.tec=(est.tec?est.tec+' · ':'')+'envio anterior travado, liberado';}
+    return proxima()?drena():ciclo(forcar!==false);
+  },
+  reiniciar:function(){
+    var p=[];
+    try{if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}))}catch(e){}
+    try{if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}))}catch(e){}
+    /* a fila e os dados guardados (IndexedDB) NÃO são apagados */
+    return Promise.all(p).catch(function(){}).then(function(){location.reload()});
+  },
   conectar:function(){Auth.conectar()},
   sair:function(){Auth.esquece();estado()},
   resolver:resolve,

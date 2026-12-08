@@ -1,6 +1,6 @@
 /* Service worker: guarda SÓ os arquivos do próprio app para abrir sem internet.
    Nunca intercepta nem guarda pedidos de outros endereços (API do Google, login): eles passam direto pela rede. */
-var VERSAO='8791dda6a7d0';
+var VERSAO='8ef5b7e5805b';
 var CACHE='cd-app-'+VERSAO;
 var ARQS=['./','index.html','config.js','shim.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-180.png'];
 self.addEventListener('install',function(e){
@@ -16,7 +16,9 @@ self.addEventListener('fetch',function(e){
   if(r.mode==='navigate')caminho='index.html';
   if(ARQS.indexOf(caminho)<0&&caminho!=='index.html')return;
   /* rede primeiro (pega versões novas); sem rede, a cópia guardada */
-  e.respondWith(fetch(r,{cache:'no-store'}).then(function(resp){
+  /* navegação: fetch(r) sem opções (o iOS antigo recusa opções em pedidos de navegação); arquivos: endereço puro, sem cache HTTP */
+  var pedido=r.mode==='navigate'?fetch(r):fetch(r.url,{cache:'no-store'});
+  e.respondWith(pedido.then(function(resp){
     if(resp&&resp.ok&&resp.type==='basic'){var cp=resp.clone();caches.open(CACHE).then(function(c){c.put(caminho==='index.html'?'index.html':caminho,cp)})}
     return resp;
   }).catch(function(){return caches.match(caminho==='index.html'?'index.html':caminho,{ignoreSearch:true}).then(function(x){return x||caches.match('./')})}));

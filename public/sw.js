@@ -16,7 +16,9 @@ self.addEventListener('fetch',function(e){
   if(r.mode==='navigate')caminho='index.html';
   if(ARQS.indexOf(caminho)<0&&caminho!=='index.html')return;
   /* rede primeiro (pega versões novas); sem rede, a cópia guardada */
-  e.respondWith(fetch(r,{cache:'no-store'}).then(function(resp){
+  /* navegação: fetch(r) sem opções (o iOS antigo recusa opções em pedidos de navegação); arquivos: endereço puro, sem cache HTTP */
+  var pedido=r.mode==='navigate'?fetch(r):fetch(r.url,{cache:'no-store'});
+  e.respondWith(pedido.then(function(resp){
     if(resp&&resp.ok&&resp.type==='basic'){var cp=resp.clone();caches.open(CACHE).then(function(c){c.put(caminho==='index.html'?'index.html':caminho,cp)})}
     return resp;
   }).catch(function(){return caches.match(caminho==='index.html'?'index.html':caminho,{ignoreSearch:true}).then(function(x){return x||caches.match('./')})}));
