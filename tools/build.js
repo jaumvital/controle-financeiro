@@ -49,7 +49,9 @@ else if(fs.existsSync(path.join(R,'config.artefato.json')))idArt=JSON.parse(ler(
 const cfgArt='window.CD_CONFIG='+JSON.stringify({spreadsheetId:idArt,titularPadrao:'',intervaloLeitura:30000})+';';
 const artDir=path.join(R,'dist/artefato');fs.mkdirSync(artDir,{recursive:true});
 const art=insereAntesDoApp(app,'<script>\n'+cfgArt+'\n</script>\n<script>\n'+shim.replace(/<\/script/gi,'<\\/script')+'\n</script>\n');
-fs.writeFileSync(path.join(artDir,'index.html'),art);
+const BUSCA='<meta name="claude:search" content="Controle de despesas pessoais: lançamentos por mês, cartões, parcelamentos, recorrências, reservas e projeção do ano. Os dados ficam numa planilha Google, com envio em fila e aviso de conflitos.">';
+const art2=art.includes('claude:search')?art:art.replace(/(<\/title>)/i,'$1\n'+BUSCA);
+fs.writeFileSync(path.join(artDir,'index.html'),art2);
 
 /* ---------- ícones (PNG opacos, desenhados com o Chromium do Playwright) ---------- */
 (async()=>{

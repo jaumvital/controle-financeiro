@@ -175,9 +175,9 @@ function transporteMcp(){
     });
   })}
   return{
-    get:function(r){return chama('get_values',{spreadsheetId:PLANILHA,range:r}).then(function(p){return (p&&p.values)||[]})},
+    get:function(r){return chama('get_values',{spreadsheetId:PLANILHA,range:r}).then(function(p){p=p&&p.content||p;return (p&&p.values)||[]})},
     put:function(r,v){return chama('update_values',{spreadsheetId:PLANILHA,range:r,values:v})},
-    append:function(r,v){return chama('append_values',{spreadsheetId:PLANILHA,range:r,values:v}).then(function(p){return p&&p.updates&&p.updates.updatedRange||p&&p.updatedRange||null})}
+    append:function(r,v){return chama('append_values',{spreadsheetId:PLANILHA,range:r,values:v}).then(function(p){p=p&&p.content||p;return p&&p.updates&&p.updates.updatedRange||p&&p.updatedRange||null})}
   };
 }
 function transporteRest(){

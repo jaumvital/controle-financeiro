@@ -256,7 +256,7 @@ async function editaPrevisto(pg,desc,valor){
 
   await caso('12. Artefato: o mesmo shim funciona pelo conector MCP (window.claude falso)',async()=>{
     const fs=require('fs'),path=require('path');
-    const html=fs.readFileSync(path.join(__dirname,'..','dist','artefato','index.html'),'utf8').replace('window.CD_CONFIG={"spreadsheetId":""','window.CD_CONFIG={"spreadsheetId":"PLANILHA-TESTE"');
+    const html=fs.readFileSync(path.join(__dirname,'..','dist','artefato','index.html'),'utf8').replace(/window\.CD_CONFIG=\{"spreadsheetId":"[^"]*"/,'window.CD_CONFIG={"spreadsheetId":"PLANILHA-TESTE"');
     const pl=new Planilha();pl.semear(semente());
     const ctx=await b.newContext({viewport:{width:390,height:844}});
     await ctx.exposeBinding('__mcp',async(_,tool,inp)=>{
