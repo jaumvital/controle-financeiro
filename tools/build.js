@@ -34,7 +34,7 @@ fs.writeFileSync(path.join(pwaDir,'index.html'),pwa);
 fs.writeFileSync(path.join(pwaDir,'shim.js'),shim);
 fs.writeFileSync(path.join(pwaDir,'config.js'),cfgPub);
 fs.copyFileSync(path.join(R,'public/manifest.webmanifest'),path.join(pwaDir,'manifest.webmanifest'));
-const ver=crypto.createHash('sha256').update(pwa+shim+cfgPub).digest('hex').slice(0,12);
+const ver=crypto.createHash('sha256').update(pwa+shim+cfgPub+ler('public/sw.js')).digest('hex').slice(0,12);
 fs.writeFileSync(path.join(pwaDir,'sw.js'),ler('public/sw.js').replace('__VERSAO__',ver));
 fs.writeFileSync(path.join(pwaDir,'.nojekyll'),'');
 
