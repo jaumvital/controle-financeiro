@@ -6,7 +6,7 @@
    - titularPadrao: nome do titular preferido ao sugerir o cartão no mapeamento de faturas (opcional). */
 window.CD_CONFIG={
   clientId:'876167832473-m6c5t36htg2mo7ucvceov8nj62qupt24.apps.googleusercontent.com',
-  spreadsheetId:'',
+  spreadsheetId:'1ccd8r-ScPqa-PlA-CSV2f6i9wt2DLjPeEa5FQkatqQE',
   redirectUri:'https://jaumvital.github.io/controle-financeiro/',
   scope:'https://www.googleapis.com/auth/spreadsheets',
   titularPadrao:'',
