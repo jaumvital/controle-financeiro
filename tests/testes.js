@@ -333,6 +333,66 @@ async function editaPrevisto(pg,desc,valor){
     await t.fecha();
   });
 
+  await caso('16. Renovação silenciosa: perto de vencer, renova sem tela; falha silenciosa não vira alarme nem laço',async()=>{
+    const t=await abre(o);
+    await t.pg.evaluate(()=>{localStorage.setItem('cd_token',JSON.stringify({t:'TOKEN-TESTE',exp:Date.now()+5*60000}));localStorage.removeItem('cd_renov_ult')});
+    let ida=null;await t.ctx.route('https://accounts.google.com/**',r=>{ida=new URL(r.request().url());r.fulfill({status:200,body:'google'})});
+    /* com formulário aberto não sai da página */
+    await t.pg.click('#fab');await t.pg.evaluate(()=>CDSync&&window.CDTrava&&0);
+    await t.pg.mouse.click(5,5);await t.pg.waitForTimeout(2500);
+    assert.strictEqual(ida,null,'não redireciona com formulário aberto');
+    await t.pg.click('#n-cancel');
+    await t.pg.mouse.click(200,400);
+    await t.pg.waitForURL(/accounts\.google\.com/,{timeout:10000});
+    assert.strictEqual(ida.searchParams.get('prompt'),'none');
+    const st=ida.searchParams.get('state');
+    await t.pg.goto('about:blank');await t.pg.goto(t.url+'#access_token=TOKEN-TESTE&expires_in=3599&state='+st);
+    await t.pg.waitForFunction(()=>window.CDSync);
+    const resta=await t.pg.evaluate(()=>JSON.parse(localStorage.getItem('cd_token')).exp-Date.now());
+    assert.ok(resta>50*60000,'token renovado');
+    /* recusa silenciosa (ex.: sessão Google expirada): volta sem mensagem de erro e sem novo redirecionamento imediato */
+    await t.pg.evaluate(()=>{localStorage.setItem('cd_token',JSON.stringify({t:'TOKEN-TESTE',exp:Date.now()+5*60000}));localStorage.setItem('cd_oauth_state',JSON.stringify({s:'x'.repeat(32),em:Date.now(),modo:'silencioso',origem:''}))});
+    ida=null;
+    await t.pg.goto('about:blank');await t.pg.goto(t.url+'#error=interaction_required&state='+'x'.repeat(32));
+    await t.pg.waitForFunction(()=>window.CDSync);await t.pg.mouse.click(200,400);await t.pg.waitForTimeout(2500);
+    assert.strictEqual(ida,null,'não tenta de novo em seguida (espera 3 min)');
+    assert.ok(!/não autorizou|state inválido/.test(await t.pg.textContent('body')),'sem mensagem de erro');
+    await t.fecha();
+  });
+
+  await caso('17. Face ID: ativar, travar ao abrir depois do tempo, não destravar sem verificação, destravar com verificação',async()=>{
+    const t=await abre(o);
+    const cdp=await t.ctx.newCDPSession(t.pg);await cdp.send('WebAuthn.enable');
+    const {authenticatorId}=await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+    assert.ok(await t.pg.evaluate(()=>CDSync.trava.disponivel()),'disponível');
+    await t.pg.evaluate(()=>CDSync.trava.ativar());
+    assert.ok(await t.pg.evaluate(()=>CDSync.trava.ligada()));
+    /* longe do app além do tempo; e o aparelho NÃO confirma a identidade */
+    await cdp.send('WebAuthn.setUserVerified',{authenticatorId,isUserVerified:false});
+    /* simula ter ficado longe: zera o "último visto" logo antes do app ler, na próxima abertura */
+    await t.ctx.addInitScript(()=>{if(sessionStorage.getItem('zera-visto')){sessionStorage.removeItem('zera-visto');localStorage.setItem('cd_visto','0')}});
+    await t.pg.evaluate(()=>sessionStorage.setItem('zera-visto','1'));
+    await t.pg.reload();await t.pg.waitForTimeout(1500);
+    assert.ok(await t.pg.evaluate(()=>CDSync.trava.travado()),'travado');
+    assert.ok(await t.pg.isVisible('#cd-trava'));
+    /* reabrir logo em seguida não pula a trava (pendente fica gravado) */
+    await t.pg.reload();await t.pg.waitForTimeout(1000);
+    assert.ok(await t.pg.evaluate(()=>CDSync.trava.travado()),'continua travado após reabrir');
+    /* desativar exige verificação */
+    const err=await t.pg.evaluate(()=>CDSync.trava.desativar().then(()=>'ok',e=>e.message));
+    assert.notStrictEqual(err,'ok','não desativa sem Face ID');
+    await cdp.send('WebAuthn.setUserVerified',{authenticatorId,isUserVerified:true});
+    await t.pg.click('#cd-trava-btn');
+    await t.pg.waitForFunction(()=>!CDSync.trava.travado());
+    assert.ok(!(await t.pg.isVisible('#cd-trava')),'destravado');
+    /* dentro do tempo de tolerância não pede de novo */
+    await t.pg.reload();await t.pg.waitForTimeout(1000);
+    assert.ok(!(await t.pg.evaluate(()=>CDSync.trava.travado())),'sem trava dentro do tempo');
+    await t.pg.evaluate(()=>CDSync.trava.desativar());
+    assert.ok(!(await t.pg.evaluate(()=>CDSync.trava.ligada())));
+    await t.fecha();
+  });
+
   await b.close();s.close();
   const falhas=R.filter(r=>r[1]!=='OK');
   console.log('\n'+R.length+' testes, '+(R.length-falhas.length)+' ok, '+falhas.length+' falharam');

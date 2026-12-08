@@ -1134,6 +1134,13 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
         <div class="bar-acoes"><a class="btn-link" id="esp-abrir" href="#" target="_blank" rel="noopener">Abrir planilha</a><button type="button" id="esp-sync">Sincronizar agora</button><button type="button" id="esp-sair" hidden>Desconectar</button></div>
         <div class="bar-acoes"><button type="button" id="esp-exportar">Exportar pendências</button><button type="button" id="esp-importar">Importar pendências</button><input type="file" id="esp-importar-arq" accept=".json,application/json" hidden></div>
         <div class="bar-acoes"><button type="button" id="esp-semsw" hidden>Diagnóstico: desligar modo offline</button></div>
+        <div id="esp-trava-box" hidden>
+          <h2 style="margin:8px 0 0">Bloqueio com Face ID</h2>
+          <div class="bar-acoes"><button type="button" id="esp-trava">Ativar bloqueio com Face ID</button>
+            <label for="esp-trava-min" class="nota-p" style="display:flex;gap:6px;align-items:center">Pedir depois de <select id="esp-trava-min"></select> fora do app</label></div>
+          <p id="esp-trava-st" class="nota-p" role="status" aria-live="polite"></p>
+          <p class="nota-p">Trava a tela deste aparelho: ao abrir o app, ou ao voltar depois do tempo escolhido, pede o Face ID (ou o código do iPhone). Não criptografa os dados. Para desligar, é preciso desbloquear. O iPhone guarda uma chave de acesso "Controle Financeiro" no app Senhas: não a apague, ou o app só volta a abrir reinstalado (e o que não chegou à planilha se perde).</p>
+        </div>
         <p class="nota-p">Se uma alteração ficar presa neste aparelho, exporte as pendências antes de apagar o app ou os dados do site. Num aparelho ou app novo, conecte-se e importe o arquivo: os IDs são os mesmos, então nada é duplicado.</p>
         <p class="nota-p">Os dados ficam na planilha. Cada alteração aparece na tela na hora, fica guardada neste aparelho e é enviada à planilha em ordem; só sai da fila depois que a planilha confirma. O app relê a planilha a cada 30 segundos com a tela aberta e ao voltar para ele. Não edite as colunas chave, versao e doc_json à mão.</p>
         <div id="esp-migra" hidden>
@@ -5467,6 +5474,22 @@ function espInicia(){
     ss.addEventListener('click',function(){
       try{if(semsw())localStorage.removeItem('cd_sem_sw');else localStorage.setItem('cd_sem_sw','1')}catch(e){}
       S.reiniciar();
+    });
+  }
+  var T=S.trava,tb=$('esp-trava-box');
+  if(T&&tb){
+    T.disponivel().then(function(ok){
+      if(!ok)return;tb.hidden=false;
+      var bt=$('esp-trava'),sel=$('esp-trava-min'),st=$('esp-trava-st');
+      T.opcoes.forEach(function(m){var o=document.createElement('option');o.value=String(m);o.textContent=m+' min';sel.append(o)});
+      sel.value=String(T.minutos());sel.addEventListener('change',function(){T.setMinutos(sel.value)});
+      function pinta(){bt.textContent=T.ligada()?'Desativar bloqueio':'Ativar bloqueio com Face ID';st.textContent=T.ligada()?'Bloqueio ligado neste aparelho.':'Bloqueio desligado.'}
+      pinta();
+      bt.addEventListener('click',function(){
+        bt.disabled=true;
+        (T.ligada()?T.desativar():T.ativar()).then(function(){pinta()},function(e){st.textContent='Não consegui: '+((e&&e.message)||e)})
+          .then(function(){bt.disabled=false});
+      });
     });
   }
   var sa=$('esp-sair');if(sa&&S.modo==='pwa')sa.addEventListener('click',function(){S.sair()});

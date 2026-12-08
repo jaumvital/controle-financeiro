@@ -409,22 +409,26 @@ function resolve(n,acao){
 
 /* ---------- login Google (só no PWA): fluxo por redirecionamento com validação de state ---------- */
 var Auth=(function(){
-  var K='cd_token',KS='cd_oauth_state';
+  var K='cd_token',KS='cd_oauth_state',KR='cd_renov_ult';
   function le(){try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}}
   function token(){var t=le();return t&&t.t&&Date.now()<t.exp-60000?t.t:null}
+  function resta(){var t=le();return t&&t.t?t.exp-Date.now():-1}
   /* guarda que já houve login (para o botão dizer Reconectar), sem o token */
   function esquece(){try{localStorage.setItem(K,JSON.stringify({t:null,exp:0}))}catch(e){}}
   function redir(){return CFG.redirectUri||(location.origin+location.pathname.replace(/[^/]*$/,''))}
-  function conectar(){
+  /* modo 'silencioso': prompt=none, o Google devolve um token novo sem tela se a sua sessão Google estiver ativa.
+     modo 'interativo': tela de escolha de conta. origem 'botao': se o silencioso falhar, cai no interativo uma vez. */
+  function conectar(modo,origem){
     if(!CFG.clientId){alert('Falta o Client ID em config.js.');return}
+    modo=modo||'interativo';
     var a=new Uint8Array(16);crypto.getRandomValues(a);var st=Array.prototype.map.call(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('');
-    try{localStorage.setItem(KS,JSON.stringify({s:st,em:Date.now()}))}catch(e){}
-    var q={client_id:CFG.clientId,redirect_uri:redir(),response_type:'token',scope:CFG.scope||'https://www.googleapis.com/auth/spreadsheets',state:st,include_granted_scopes:'true',prompt:'select_account'};
+    try{localStorage.setItem(KS,JSON.stringify({s:st,em:Date.now(),modo:modo,origem:origem||''}))}catch(e){}
+    var q={client_id:CFG.clientId,redirect_uri:redir(),response_type:'token',scope:CFG.scope||'https://www.googleapis.com/auth/spreadsheets',state:st,include_granted_scopes:'true',prompt:modo==='silencioso'?'none':'select_account'};
     if(CFG.loginHint)q.login_hint=CFG.loginHint;
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?'+Object.keys(q).map(function(k){return k+'='+encodeURIComponent(q[k])}).join('&'));
   }
   /* volta do Google: #access_token=...&state=... */
-  var falha=null;
+  var falha=null,deNovoInterativo=false;
   (function(){
     if(MODO!=='pwa')return;
     var h=location.hash||'';if(h.indexOf('access_token=')<0&&h.indexOf('error=')<0)return;
@@ -432,13 +436,137 @@ var Auth=(function(){
     try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}
     var esp=null;try{esp=JSON.parse(localStorage.getItem(KS)||'null');localStorage.removeItem(KS)}catch(e){}
     if(!esp||!p.state||p.state!==esp.s||Date.now()-esp.em>15*60000){falha='Login recusado: a resposta do Google não corresponde ao pedido feito neste aparelho (state inválido). Tente conectar de novo.';return}
-    if(p.error){falha='O Google não autorizou o acesso ('+p.error+').';return}
+    if(p.error){
+      /* renovação silenciosa recusada (sessão Google expirada, várias contas...): sem alarme; o botão leva à tela do Google */
+      if(esp.modo==='silencioso'){if(esp.origem==='botao')deNovoInterativo=true;return}
+      falha='O Google não autorizou o acesso ('+p.error+').';return;
+    }
     var exp=Date.now()+(parseInt(p.expires_in,10)||3600)*1000;
     try{localStorage.setItem(K,JSON.stringify({t:p.access_token,exp:exp}))}catch(e){}
   })();
-  return{token:token,esquece:esquece,conectar:conectar,falha:function(){return falha},jaConectou:function(){return !!le()}};
+  if(deNovoInterativo)setTimeout(function(){conectar('interativo')},50);
+  /* renovação automática, como no app de referência, mas sem script de terceiros:
+     faltando menos de 12 min (ou já vencido), ao abrir/voltar ao app ou num toque, renova por redirecionamento silencioso.
+     Só quando é seguro sair da página: nada sendo enviado, nenhum formulário aberto, nenhum campo em edição, app desbloqueado,
+     e a internet respondendo (senão o redirecionamento cairia numa página de erro). */
+  var tentando=false;
+  function podeSair(){
+    if(document.querySelector('dialog[open]'))return false;
+    var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;
+    if(window.CDTrava&&CDTrava.travado())return false;
+    return true;
+  }
+  function tentaRenovar(){
+    if(MODO!=='pwa'||tentando||!le()||!CFG.clientId)return;
+    var r=resta();if(r>12*60000)return;
+    var ult=+localStorage.getItem(KR)||0;if(Date.now()-ult<3*60000)return;
+    if(typeof rodando!=='undefined'&&rodando)return;
+    if(!podeSair())return;
+    tentando=true;
+    /* confere a internet com um pedido leve à API (401 também prova que há rede) */
+    var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},5000);
+    fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(PLANILHA||'x')+'/values/'+encodeURIComponent("'Controle'!B1"),{headers:{Authorization:'Bearer '+((le()||{}).t||'x')},cache:'no-store',signal:ctl?ctl.signal:undefined})
+      .then(function(){clearTimeout(tm);if(!podeSair())return;try{localStorage.setItem(KR,String(Date.now()))}catch(e){}conectar('silencioso')},function(){clearTimeout(tm)})
+      .then(function(){tentando=false});
+  }
+  return{token:token,esquece:esquece,conectar:conectar,falha:function(){return falha},jaConectou:function(){return !!le()},tentaRenovar:tentaRenovar,resta:resta};
 })();
+
+/* ---------- bloqueio com Face ID (WebAuthn, autenticador do próprio aparelho) ----------
+   É uma trava de tela deste aparelho: não criptografa os dados. Sem botão de "desativar" na tela de bloqueio:
+   se o Face ID falhar, o próprio iPhone oferece o código do aparelho. Para desligar, é preciso desbloquear antes. */
+var CDTrava=(function(){
+  var KT='cd_trava',KM='cd_trava_min',KV='cd_visto',KP='cd_trava_pendente';
+  function g(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function p(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
+  function b64(buf){var s='';new Uint8Array(buf).forEach(function(b){s+=String.fromCharCode(b)});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var bin=atob(s),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+  function rnd(n){var u=new Uint8Array(n);crypto.getRandomValues(u);return u}
+  var OPCOES=[1,5,15,30,60];
+  function minutos(){var m=+g(KM);return OPCOES.indexOf(m)>=0?m:5}
+  function ligada(){return MODO==='pwa'&&!!g(KT)}
+  function disponivel(){
+    if(MODO!=='pwa'||!window.PublicKeyCredential||!navigator.credentials)return Promise.resolve(false);
+    try{return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function(){return false})}catch(e){return Promise.resolve(false)}
+  }
+  function visto(){p(KV,String(Date.now()))}
+  function ativar(){
+    return navigator.credentials.create({publicKey:{
+      rp:{name:'Controle Financeiro'},user:{id:rnd(16),name:'controle-financeiro',displayName:'Controle Financeiro'},challenge:rnd(32),
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000,attestation:'none'}})
+    .then(function(c){p(KT,JSON.stringify({id:b64(c.rawId),em:new Date().toISOString()}));visto()});
+  }
+  /* confere a resposta: desafio certo, tipo certo, origem certa e o bit "usuário verificado" (Face ID ou código) */
+  function verificar(){
+    var t=JSON.parse(g(KT)||'null');if(!t)return Promise.resolve();
+    var ch=rnd(32);
+    return navigator.credentials.get({publicKey:{challenge:ch,allowCredentials:[{id:unb64(t.id),type:'public-key',transports:['internal']}],userVerification:'required',timeout:60000}})
+      .then(function(a){
+        var cd=JSON.parse(new TextDecoder().decode(a.response.clientDataJSON));
+        var ad=new Uint8Array(a.response.authenticatorData);
+        if(cd.type!=='webauthn.get'||cd.challenge!==b64(ch)||cd.origin!==location.origin)throw new Error('resposta não confere');
+        if(!(ad[32]&0x04))throw new Error('o aparelho não confirmou sua identidade');
+        if(b64(a.rawId)!==t.id)throw new Error('chave diferente');
+      });
+  }
+  function desativar(){return verificar().then(function(){p(KT,null);p(KP,null);esconde()})}
+  /* ---- tela de bloqueio ---- */
+  var capa=null,auto=false;
+  function cria(){
+    if(capa)return capa;
+    capa=document.createElement('div');capa.id='cd-trava';capa.setAttribute('role','dialog');capa.setAttribute('aria-modal','true');capa.setAttribute('aria-label','App bloqueado');
+    capa.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0B3B35;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;font-family:inherit';
+    var t=document.createElement('div');t.textContent='Controle Financeiro';t.style.cssText='font-size:22px;font-weight:700';
+    var m=document.createElement('div');m.id='cd-trava-msg';m.textContent='App bloqueado.';m.style.cssText='font-size:15px;opacity:.85;max-width:300px';
+    var b=document.createElement('button');b.type='button';b.id='cd-trava-btn';b.textContent='Desbloquear com Face ID';
+    b.style.cssText='border:0;border-radius:999px;padding:14px 26px;font:inherit;font-size:17px;font-weight:600;background:#fff;color:#0B3B35';
+    b.addEventListener('click',function(){desbloquear()});
+    var a=document.createElement('div');a.textContent='Se o Face ID falhar, o iPhone pede o código do aparelho.';a.style.cssText='font-size:12.5px;opacity:.7;max-width:280px';
+    capa.append(t,m,b,a);
+    return capa;
+  }
+  function mostra(pedir){
+    if(!document.body)return;
+    cria();if(!capa.parentNode)document.body.appendChild(capa);
+    capa.hidden=false;capa.dataset.pedir=pedir?'1':'';
+    if(pedir){p(KP,'1');document.getElementById('cd-trava-msg').textContent='App bloqueado.'}
+  }
+  function esconde(){if(capa){capa.hidden=true;capa.dataset.pedir=''}}
+  function travado(){return !!(capa&&!capa.hidden&&capa.dataset.pedir==='1')}
+  function longe(){var v=+g(KV)||0;return Date.now()-v>minutos()*60000}
+  function desbloquear(){
+    var msg=document.getElementById('cd-trava-msg');if(msg)msg.textContent='Aguardando o Face ID…';
+    return verificar().then(function(){p(KP,null);visto();esconde()},function(e){
+      if(msg)msg.textContent=(e&&e.name==='NotAllowedError')?'Toque no botão para usar o Face ID.':'Não consegui confirmar ('+((e&&e.message)||'erro')+'). Tente de novo.';
+    });
+  }
+  function avalia(){
+    if(!ligada())return;
+    if(g(KP)==='1'||longe()){
+      mostra(true);
+      /* tenta abrir o Face ID sozinho uma vez; se o iOS exigir um toque, fica o botão */
+      if(!auto){auto=true;setTimeout(function(){if(travado())desbloquear()},300)}
+    }else{esconde();visto()}
+  }
+  if(MODO==='pwa'){
+    if(ligada())avalia();
+    document.addEventListener('visibilitychange',function(){
+      if(!ligada())return;
+      if(document.hidden){if(!travado())visto();mostra(false)}   /* cobre a tela antes da miniatura do alternador de apps */
+      else{auto=false;avalia()}
+    });
+    window.addEventListener('pagehide',function(){if(ligada()&&!travado())visto()});
+    setInterval(function(){if(ligada()&&!document.hidden&&!travado())visto()},10000);
+  }
+  return{disponivel:disponivel,ligada:ligada,ativar:ativar,desativar:desativar,travado:travado,minutos:minutos,
+    setMinutos:function(m){if(OPCOES.indexOf(+m)>=0)p(KM,String(+m))},opcoes:OPCOES.slice()};
+})();
+window.CDTrava=CDTrava;
 if(MODO==='pwa'){
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(Auth.tentaRenovar,800)});
+  document.addEventListener('pointerdown',function(){setTimeout(Auth.tentaRenovar,600)},true);
+  window.addEventListener('load',function(){setTimeout(Auth.tentaRenovar,1500)});
   /* token vencido: avisa na hora certa, sem esperar um erro */
   setInterval(function(){if(!Auth.token()&&est.fase!=='auth'&&PLANILHA){est.fase='auth';est.msg='Sua sessão do Google expirou.';estado()}},30000);
 }
@@ -506,7 +634,7 @@ function desenha(){
     caixa.append(pa);
   }
   var l=el('div','cd-l');l.append(el('span',null,texto()));
-  if(MODO==='pwa'&&(semLogin||f==='auth'))l.append(bt(Auth.jaConectou()?'Reconectar':'Conectar com Google',function(){Auth.conectar()},true));
+  if(MODO==='pwa'&&(semLogin||f==='auth'))l.append(bt(Auth.jaConectou()?'Reconectar':'Conectar com Google',function(){Auth.jaConectou()?Auth.conectar('silencioso','botao'):Auth.conectar('interativo')},true));
   else if(f==='offline'||f==='erro'||c.pend)l.append(bt('Tentar agora',function(){espera=0;CDSync.agora(true)}));
   caixa.append(l);
   if(fila.length){var ex=el('div','cd-l');ex.append(bt('Exportar pendências ('+fila.length+')',function(){exportar().catch(function(e){if(!(e&&e.code==='declined'))alert('Não consegui exportar: '+(e&&e.message||e))})},pr));caixa.append(ex)}
@@ -633,7 +761,7 @@ var CDSync={
     /* a fila e os dados guardados (IndexedDB) NÃO são apagados */
     return Promise.all(p).catch(function(){}).then(function(){location.reload()});
   },
-  conectar:function(){Auth.conectar()},
+  conectar:function(){Auth.conectar('interativo')},trava:CDTrava,
   exportar:exportar,importar:importar,
   sair:function(){Auth.esquece();estado()},
   resolver:resolve,
