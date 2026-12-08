@@ -1,0 +1,63 @@
+/* Monta as duas saídas a partir de src/app.html + src/shim.js:
+   - dist/pwa/      → vai para o GitHub Pages (index.html, config.js, shim.js, sw.js, manifest, ícones)
+   - dist/artefato/index.html → para publicar no claude.ai (config e shim embutidos; usa o conector Google Sheets)
+   Uso: node tools/build.js [--planilha-artefato ID]   (o ID do artefato também pode vir de config.artefato.json, fora do git) */
+'use strict';
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const R=path.join(__dirname,'..');
+const ler=p=>fs.readFileSync(path.join(R,p),'utf8');
+const app=ler('src/app.html'),shim=ler('src/shim.js'),cfgPub=ler('public/config.js');
+
+function insereAntesDoApp(h,trecho){
+  const marca='<script>\n(function(){\n\'use strict\';\nvar $=function(i){return document.getElementById(i)};';
+  if(h.split(marca).length!==2)throw new Error('não achei o script principal');
+  return h.replace(marca,()=>trecho+marca);
+}
+function insereNoHead(h,trecho){
+  const m='<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">';
+  if(h.split(m).length!==2)throw new Error('não achei a meta viewport');
+  return h.replace(m,()=>m+trecho);
+}
+
+/* ---------- PWA ---------- */
+const pwaDir=path.join(R,'dist/pwa');
+fs.rmSync(pwaDir,{recursive:true,force:true});fs.mkdirSync(path.join(pwaDir,'icons'),{recursive:true});
+const CSP="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://sheets.googleapis.com; form-action 'none'; base-uri 'self'; object-src 'none'";
+let pwa=insereNoHead(app,
+  `<meta http-equiv="Content-Security-Policy" content="${CSP}">`+
+  '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">'+
+  '<meta name="theme-color" content="#0B6257"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Despesas"><meta name="referrer" content="no-referrer">');
+pwa=insereAntesDoApp(pwa,'<script src="config.js"></script>\n<script src="shim.js"></script>\n'+
+  "<script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>\n");
+fs.writeFileSync(path.join(pwaDir,'index.html'),pwa);
+fs.writeFileSync(path.join(pwaDir,'shim.js'),shim);
+fs.writeFileSync(path.join(pwaDir,'config.js'),cfgPub);
+fs.copyFileSync(path.join(R,'public/manifest.webmanifest'),path.join(pwaDir,'manifest.webmanifest'));
+const ver=crypto.createHash('sha256').update(pwa+shim+cfgPub).digest('hex').slice(0,12);
+fs.writeFileSync(path.join(pwaDir,'sw.js'),ler('public/sw.js').replace('__VERSAO__',ver));
+fs.writeFileSync(path.join(pwaDir,'.nojekyll'),'');
+
+/* ---------- artefato ---------- */
+let idArt='';
+const iArg=process.argv.indexOf('--planilha-artefato');
+if(iArg>0)idArt=process.argv[iArg+1]||'';
+else if(fs.existsSync(path.join(R,'config.artefato.json')))idArt=JSON.parse(ler('config.artefato.json')).spreadsheetId||'';
+const cfgArt='window.CD_CONFIG='+JSON.stringify({spreadsheetId:idArt,titularPadrao:'',intervaloLeitura:30000})+';';
+const artDir=path.join(R,'dist/artefato');fs.mkdirSync(artDir,{recursive:true});
+const art=insereAntesDoApp(app,'<script>\n'+cfgArt+'\n</script>\n<script>\n'+shim.replace(/<\/script/gi,'<\\/script')+'\n</script>\n');
+fs.writeFileSync(path.join(artDir,'index.html'),art);
+
+/* ---------- ícones (PNG opacos, desenhados com o Chromium do Playwright) ---------- */
+(async()=>{
+  const {chromium}=require('playwright');
+  const b=await chromium.launch();const p=await b.newPage();
+  for(const n of [180,192,512]){
+    const lado=Math.round(n*0.62),pad=Math.round((n-lado)/2);
+    await p.setViewportSize({width:n,height:n});
+    await p.setContent(`<html><body style="margin:0;background:#fff"><svg width="${n}" height="${n}" viewBox="0 0 ${n} ${n}"><rect width="${n}" height="${n}" fill="#fff"/><g transform="translate(${pad},${pad}) scale(${lado/32})"><rect x="3" y="17" width="6" height="12" rx="2" fill="#3fc79a"/><rect x="13" y="10" width="6" height="19" rx="2" fill="#16A36A"/><rect x="23" y="3" width="6" height="26" rx="2" fill="#E9A23B"/></g></svg></body></html>`);
+    await p.screenshot({path:path.join(pwaDir,'icons',`icon-${n}.png`),omitBackground:false});
+  }
+  await b.close();
+  console.log('ok: dist/pwa (versão '+ver+'), dist/artefato/index.html'+(idArt?'':' (SEM ID de planilha: rode com --planilha-artefato ID)'));
+})().catch(e=>{console.error(e);process.exit(1)});

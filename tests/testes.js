@@ -1,0 +1,287 @@
+/* Testes com Playwright e a API do Google Sheets simulada (tests/mock-sheets.js). Rodar: node tests/testes.js
+   Nenhum dado real: a planilha é criada em memória a cada teste. */
+'use strict';
+const assert=require('assert');
+const {chromium}=require('playwright');
+const {abre,servidor,semente,esperaFila,COL,Planilha}=require('./util');
+
+const R=[];
+async function caso(nome,fn){
+  if(process.env.SO&&!nome.startsWith(process.env.SO+'.'))return;
+  const t0=Date.now();
+  try{await fn();R.push([nome,'OK',Date.now()-t0]);console.log('✔',nome)}
+  catch(e){R.push([nome,'FALHOU',Date.now()-t0,e.message]);console.log('✘',nome,'\n   ',e.stack.split('\n').slice(0,4).join('\n    '))}
+}
+const docsCol=(pl,col)=>pl.linhas().filter(l=>l[0].startsWith(col+'/')).map(l=>({ch:l[0],v:+l[1],d:JSON.parse(l[2])}));
+const lanc=(pl,desc)=>docsCol(pl,COL).filter(x=>x.d.descricao===desc);
+
+async function novoLancamento(pg,valor,desc){
+  await pg.click('#fab');
+  await pg.fill('#n-valor',valor);
+  await pg.fill('#n-desc',desc);
+  await pg.selectOption('#n-cat','mercado');
+  await pg.selectOption('#n-pag','pix');
+  await pg.click('#n-salvar');
+  await pg.waitForFunction(()=>!document.getElementById('dlg-novo').open||!document.getElementById('n-erro').hidden);
+}
+async function abreContas(pg){await pg.click('.nav button:has-text("Contas")')}
+async function abreItem(pg,desc){
+  await pg.click('#v-contas button:text-is("Todas"), button:text-is("Todas") >> nth=0').catch(()=>{});
+  if(!await pg.isVisible(`li:has(.c-main:has-text("${desc}")) .c-acts`))await pg.click(`.c-main:has-text("${desc}")`);
+}
+async function editaPrevisto(pg,desc,valor){
+  await abreContas(pg);await abreItem(pg,desc);
+  await pg.click('.c-acts button:has-text("Editar")');
+  await pg.fill('#c-prev',valor);
+  await pg.click('#f-salvar');
+  await pg.waitForFunction(()=>!document.getElementById('dlg-form').open);
+}
+
+(async()=>{
+  const b=await chromium.launch(),s=await servidor();
+  const o={browser:b,servidor:s};
+
+  await caso('1. Valor 3.485,80 vira 348580 centavos na planilha e aparece na tela',async()=>{
+    const t=await abre(o);
+    await novoLancamento(t.pg,'3.485,80','Teste valor');
+    await esperaFila(t.pg);
+    const x=lanc(t.pl,'Teste valor');
+    assert.strictEqual(x.length,1,'deveria haver exatamente 1 linha');
+    assert.strictEqual(x[0].d.realizado_c??x[0].d.previsto_c,348580);
+    const lin=t.pl.linhas().find(l=>l[0]===x[0].ch);
+    assert.ok(lin[10]===3485.8||lin[11]===3485.8,'coluna legível em reais = 3485.8');
+    await abreContas(t.pg);await t.pg.click('button:text-is("Todas") >> nth=0');
+    assert.ok(/3\.485,80/.test(await t.pg.textContent('.c-main:has-text("Teste valor")')),'valor na lista');
+    assert.deepStrictEqual(t.erros,[]);await t.fecha();
+  });
+
+  await caso('2. "1,135": o campo do app monta o valor pelos dígitos (vira 11,35) e a planilha guarda exatamente 1135 centavos',async()=>{
+    const t=await abre(o);
+    await t.pg.click('#fab');await t.pg.fill('#n-valor','1,135');
+    assert.strictEqual(await t.pg.inputValue('#n-valor'),'11,35','comportamento atual do campo');
+    await t.pg.click('#n-cancel');
+    await novoLancamento(t.pg,'1,135','Teste 1135');
+    await esperaFila(t.pg);
+    const x=lanc(t.pl,'Teste 1135');
+    assert.strictEqual(x.length,1);assert.strictEqual(x[0].d.realizado_c??x[0].d.previsto_c,1135);
+    /* ida e volta: recarrega e lê da planilha, sem perder centavos */
+    await t.pg.reload();await t.pg.waitForFunction(()=>CDSync.estado().ultima);
+    const lido=await t.pg.evaluate(async c=>{const db=await window.claude.use('db');const s=await db.collection(c).get();const d=s.docs.map(x=>x.data()).find(x=>x.descricao==='Teste 1135');return d.realizado_c??d.previsto_c},COL);
+    assert.strictEqual(lido,1135);
+    await t.fecha();
+  });
+
+  await caso('3. Apagar: linha fica na planilha com excluido_em (exclusão lógica)',async()=>{
+    const t=await abre(o);
+    await abreContas(t.pg);await abreItem(t.pg,'Aluguel');
+    await t.pg.click('.c-acts button:has-text("Excluir")');
+    await t.pg.click('.c-acts button:has-text("Confirmar exclusão")');
+    await esperaFila(t.pg);
+    const d=t.pl.doc(COL+'/base1');
+    assert.ok(d.d.excluido_em,'excluido_em preenchido');assert.strictEqual(d.v,2);
+    assert.strictEqual(t.pl.linhas().filter(l=>l[0]===COL+'/base1').length,1,'linha não apagada nem duplicada');
+    assert.ok(docsCol(t.pl,'historico').some(h=>h.d.operacao==='exclusao'),'histórico gravado');
+    await t.fecha();
+  });
+
+  await caso('3b. Excluir ID que já não existe na planilha conta como sucesso',async()=>{
+    const t=await abre(o);
+    await t.pg.evaluate(async()=>{const db=await window.claude.use('db');await db.doc('lanc_2000_01/fantasma').update({excluido_em:'x',atualizado_em:'x'})});
+    await esperaFila(t.pg);
+    assert.strictEqual(t.pl.doc('lanc_2000_01/fantasma'),null,'não cria linha');
+    assert.strictEqual((await t.pg.evaluate(()=>CDSync.estado())).erros,0);
+    await t.fecha();
+  });
+
+  await caso('4. Duas edições seguidas do mesmo registro: as duas chegam, em ordem, sem conflito',async()=>{
+    const t=await abre(o);
+    t.pl.falhas.push({tipo:'rede'});              /* a primeira tentativa falha: as duas ficam na fila */
+    await editaPrevisto(t.pg,'Aluguel','1.600,00');
+    await editaPrevisto(t.pg,'Aluguel','1.700,00');
+    assert.ok((await t.pg.evaluate(()=>CDSync._fila().filter(x=>x.chave.indexOf('base1')>0).length))>=1);
+    await t.pg.evaluate(()=>CDSync.agora(true));
+    await esperaFila(t.pg,20000);
+    const d=t.pl.doc(COL+'/base1');
+    assert.strictEqual(d.d.previsto_c,170000,'vale a última');assert.strictEqual(d.v,3,'duas gravações');
+    assert.strictEqual((await t.pg.evaluate(()=>CDSync.estado())).conflitos,0);
+    await t.fecha();
+  });
+
+  await caso('5. Resposta perdida depois de gravar: criação não duplica e edição não vira conflito',async()=>{
+    const t=await abre(o);
+    await t.pg.evaluate(()=>{window.__fases=[];CDSync.onEstado(e=>__fases.push(e.fase))});
+    t.pl.falhas.push({op:'append',tipo:'perde-resposta'});
+    await novoLancamento(t.pg,'50,00','Resposta perdida');
+    await t.pg.waitForFunction(()=>__fases.includes('offline'),null,{timeout:15000}).catch(async e=>{console.log('fases',await t.pg.evaluate(()=>__fases.join(',')),JSON.stringify(t.pl.log.slice(-8)),await t.pg.evaluate(()=>JSON.stringify(CDSync._fila())));throw e});
+    assert.strictEqual(lanc(t.pl,'Resposta perdida').length,1,'a planilha já gravou');
+    await t.pg.evaluate(()=>CDSync.agora(true));await esperaFila(t.pg);
+    assert.strictEqual(lanc(t.pl,'Resposta perdida').length,1,'continua 1 linha (não duplicou)');
+    /* edição com resposta perdida */
+    t.pl.falhas.push({op:'put',tipo:'perde-resposta'});
+    await editaPrevisto(t.pg,'Aluguel','1.234,56');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='offline');
+    await t.pg.evaluate(()=>CDSync.agora(true));await esperaFila(t.pg);
+    const e=await t.pg.evaluate(()=>CDSync.estado());
+    assert.strictEqual(e.conflitos,0,'sem falso conflito');
+    assert.strictEqual(t.pl.doc(COL+'/base1').d.previsto_c,123456);
+    await t.fecha();
+  });
+
+  await caso('6. Recarregar com fila pendente (sem acesso ao Google): nada se perde e envia ao voltar',async()=>{
+    const pl=new Planilha();pl.semear(semente());
+    const t=await abre(Object.assign({planilha:pl},o));
+    pl.semRede=true;
+    await novoLancamento(t.pg,'77,70','Offline 1');
+    /* o app só fecha o formulário depois que a alteração foi salva no aparelho (IndexedDB) */
+    await t.pg.waitForFunction(()=>!document.getElementById('dlg-novo').open&&CDSync._fila().length>=1);
+    assert.strictEqual(lanc(pl,'Offline 1').length,0);
+    await t.pg.reload();                          /* abrir o app sem rede é coberto pelo teste 11 (service worker) */
+    await t.pg.waitForFunction(()=>window.CDSync&&CDSync._fila().length>=1);
+    assert.ok(await t.pg.isVisible('#cd-sync'),'faixa de aviso visível');
+    assert.ok(/guardada\(s\) neste aparelho/.test(await t.pg.textContent('#cd-sync')),'aviso diz que nada foi perdido');
+    await abreContas(t.pg);await t.pg.click('button:text-is("Todas") >> nth=0');
+    assert.ok(await t.pg.isVisible('.c-main:has-text("Offline 1")'),'lançamento pendente aparece na tela após recarregar');
+    pl.semRede=false;
+    await t.pg.evaluate(()=>CDSync.agora(true));await esperaFila(t.pg,20000);
+    assert.strictEqual(lanc(pl,'Offline 1').length,1);
+    await t.fecha();
+  });
+
+  await caso('7. Conflito: registro mudou na planilha depois da edição pendente → pergunta, não sobrescreve',async()=>{
+    const t=await abre(o);
+    t.pl.falhas.push({tipo:'rede'});
+    await editaPrevisto(t.pg,'Aluguel','2.000,00');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='offline');
+    t.pl.editaFora(COL+'/base1',{descricao:'Aluguel (editado na planilha)',previsto_c:155500});
+    await t.pg.evaluate(()=>CDSync.agora(true));
+    await t.pg.waitForFunction(()=>CDSync.estado().conflitos===1);
+    assert.strictEqual(t.pl.doc(COL+'/base1').d.previsto_c,155500,'planilha intacta');
+    const txt=await t.pg.textContent('#cd-sync');
+    assert.ok(/Conflito/.test(txt)&&/Nada foi sobrescrito/.test(txt));
+    /* escolhe "Gravar a minha versão" */
+    await t.pg.click('#cd-sync button:has-text("Gravar a minha versão")');
+    await esperaFila(t.pg);
+    const d=t.pl.doc(COL+'/base1');
+    assert.strictEqual(d.d.previsto_c,200000,'meu valor');assert.strictEqual(d.d.descricao,'Aluguel (editado na planilha)','campo que eu não mexi é preservado');
+    await t.fecha();
+  });
+
+  await caso('7b. Conflito resolvido com "Ficar com o da planilha"',async()=>{
+    const t=await abre(o);
+    t.pl.falhas.push({tipo:'rede'});
+    await editaPrevisto(t.pg,'Aluguel','2.000,00');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='offline');
+    t.pl.editaFora(COL+'/base1',{previsto_c:155500});
+    await t.pg.evaluate(()=>CDSync.agora(true));
+    await t.pg.waitForFunction(()=>CDSync.estado().conflitos===1);
+    await t.pg.click('#cd-sync button:has-text("Ficar com o da planilha")');
+    await t.pg.waitForFunction(()=>CDSync._fila().filter(x=>x.chave.indexOf('base1')>0).length===0);
+    assert.strictEqual(t.pl.doc(COL+'/base1').d.previsto_c,155500);
+    await t.pg.waitForTimeout(300);
+    assert.strictEqual(await t.pg.evaluate(c=>{return null},0),null);
+    await t.fecha();
+  });
+
+  await caso('8. IDs duplicados na planilha: avisa e não grava naquele registro',async()=>{
+    const pl=new Planilha();pl.semear(semente());
+    const l=pl.abas.Dados.find(x=>x[0]===COL+'/base1');pl.abas.Dados.push(l.slice());
+    const t=await abre(Object.assign({planilha:pl},o));
+    await t.pg.waitForFunction(()=>CDSync.estado().duplicados.length===1);
+    assert.ok(/IDs repetidos/.test(await t.pg.textContent('#cd-sync')));
+    await t.pg.evaluate(async c=>{const db=await window.claude.use('db');await db.doc(c+'/base1').update({previsto_c:1,atualizado_em:'x'})},COL);
+    await t.pg.waitForTimeout(1500);
+    assert.ok(pl.linhas().filter(x=>x[0]===COL+'/base1').every(x=>JSON.parse(x[2]).previsto_c===150000),'não gravou nas duplicadas');
+    await t.fecha();
+  });
+
+  await caso('9. Token vencido (401): mostra Reconectar, guarda a fila e retoma após novo login com state válido',async()=>{
+    const t=await abre(o);
+    t.pl.falhas.push({tipo:'401'});
+    await novoLancamento(t.pg,'10,00','Depois do login');
+    await t.pg.waitForFunction(()=>CDSync.estado().fase==='auth'||!CDSync.estado().conectado);
+    assert.ok(await t.pg.isVisible('#cd-sync button:has-text("Reconectar")'));
+    /* simula o retorno do Google: o botão grava o state e redireciona; interceptamos a ida ao Google */
+    let destino=null;
+    await t.ctx.route('https://accounts.google.com/**',r=>{destino=r.request().url();r.fulfill({status:200,body:'login'})});
+    await t.pg.click('#cd-sync button:has-text("Reconectar")');
+    await t.pg.waitForURL(/accounts\.google\.com/);
+    const u=new URL(destino);
+    assert.strictEqual(u.searchParams.get('response_type'),'token');
+    assert.strictEqual(u.searchParams.get('redirect_uri'),t.url);
+    const st=u.searchParams.get('state');assert.ok(st&&st.length>=32);
+    /* state errado é recusado */
+    await t.pg.goto('about:blank');  /* o retorno do Google é uma carga nova da página */
+    await t.pg.goto(t.url+'#access_token=TOKEN-TESTE&expires_in=3599&state=errado');
+    await t.pg.waitForFunction(()=>window.CDSync);
+    assert.ok(/state inválido/.test(await t.pg.textContent('#cd-sync')),'state inválido recusado');
+    assert.strictEqual(await t.pg.evaluate(()=>location.hash),'','hash limpo da barra de endereço');
+    assert.ok((await t.pg.evaluate(()=>CDSync._fila().length))>=1,'fila preservada');
+    /* state certo: grava o token e a fila sai */
+    await t.pg.evaluate(()=>localStorage.setItem('cd_oauth_state',JSON.stringify({s:'s'.repeat(32),em:Date.now()})));
+    await t.pg.goto('about:blank');  /* o retorno do Google é uma carga nova da página */
+    await t.pg.goto(t.url+'#access_token=TOKEN-TESTE&token_type=Bearer&expires_in=3599&state='+'s'.repeat(32));
+    await esperaFila(t.pg,20000).catch(async e=>{console.log(await t.pg.evaluate(()=>JSON.stringify({e:CDSync.estado(),f:CDSync._fila(),ls:localStorage.getItem('cd_token'),h:location.href})),t.pl.log.slice(-5));throw e});
+    assert.strictEqual(lanc(t.pl,'Depois do login').length,1);
+    await t.fecha();
+  });
+
+  await caso('10. Segurança: nenhum pedido a terceiros além da API; dados da planilha não viram HTML',async()=>{
+    const pl=new Planilha();const sm=semente();
+    sm[COL+'/xss']=Object.assign({},sm[COL+'/base1'],{descricao:'<img src=x onerror="window.__xss=1">'});
+    pl.semear(sm);
+    const t=await abre(Object.assign({planilha:pl},o));
+    const hosts=new Set();t.pg.on('request',r=>hosts.add(new URL(r.url()).host));
+    await t.pg.reload();await t.pg.waitForTimeout(1500);
+    await abreContas(t.pg);await t.pg.waitForTimeout(500);
+    assert.strictEqual(await t.pg.evaluate(()=>window.__xss),undefined,'script injetado não rodou');
+    const fora=[...hosts].filter(h=>!/^localhost:|^127\.0\.0\.1:/.test(h)&&h!=='sheets.googleapis.com');
+    assert.deepStrictEqual(fora,[],'hosts externos: '+fora.join(','));
+    await t.fecha();
+  });
+
+  await caso('11. Service worker: abre sem internet e não guarda respostas da API',async()=>{
+    const t=await abre(Object.assign({sw:true},o));
+    await t.pg.waitForFunction(()=>navigator.serviceWorker.controller||new Promise(r=>navigator.serviceWorker.addEventListener('controllerchange',()=>r(true))),null,{timeout:15000}).catch(()=>{});
+    await t.pg.reload();await t.pg.waitForTimeout(800);
+    const chaves=await t.pg.evaluate(async()=>{const out=[];for(const n of await caches.keys()){const c=await caches.open(n);for(const r of await c.keys())out.push(r.url)}return out});
+    assert.ok(chaves.length>0,'algo em cache');
+    assert.ok(chaves.every(u=>u.startsWith(t.url)),'só arquivos do app: '+chaves.join(','));
+    await t.ctx.setOffline(true);
+    await t.pg.reload();
+    await t.pg.waitForSelector('#fab');
+    assert.ok(await t.pg.evaluate(()=>!!window.CDSync),'app abriu sem rede');
+    await t.ctx.setOffline(false);
+    await t.fecha();
+  });
+
+  await caso('12. Artefato: o mesmo shim funciona pelo conector MCP (window.claude falso)',async()=>{
+    const fs=require('fs'),path=require('path');
+    const html=fs.readFileSync(path.join(__dirname,'..','dist','artefato','index.html'),'utf8').replace('window.CD_CONFIG={"spreadsheetId":""','window.CD_CONFIG={"spreadsheetId":"PLANILHA-TESTE"');
+    const pl=new Planilha();pl.semear(semente());
+    const ctx=await b.newContext({viewport:{width:390,height:844}});
+    await ctx.exposeBinding('__mcp',async(_,tool,inp)=>{
+      if(inp.spreadsheetId!=='PLANILHA-TESTE')throw new Error('planilha errada');
+      if(tool==='get_values')return{values:pl.get(inp.range).map(l=>l.map(v=>v===''?'':String(v)))};
+      if(tool==='update_values'){pl.put(inp.range,inp.values);return{}}
+      if(tool==='append_values')return{updates:{updatedRange:pl.append(inp.range,inp.values)}};
+      throw new Error('ferramenta '+tool);
+    });
+    await ctx.addInitScript(()=>{window.claude={use:async n=>n==='mcp'?{callTool:(srv,tool,inp)=>window.__mcp(tool,inp).then(p=>({payload:p}))}:n==='db'?{collection:()=>({get:async()=>({docs:[]})})}:null}});
+    const pg=await ctx.newPage();const erros=[];pg.on('pageerror',e=>erros.push(e.message));
+    await pg.route('http://artefato.teste/',r=>r.fulfill({status:200,contentType:'text/html',body:html}));
+    await pg.goto('http://artefato.teste/');
+    await pg.waitForFunction(()=>window.CDSync&&CDSync.estado().fase==='ok');
+    assert.strictEqual(await pg.evaluate(()=>CDSync.modo),'artefato');
+    await novoLancamento(pg,'3.485,80','Pelo conector');
+    await esperaFila(pg);
+    const x=lanc(pl,'Pelo conector');assert.strictEqual(x.length,1);assert.strictEqual(x[0].d.realizado_c??x[0].d.previsto_c,348580);
+    assert.deepStrictEqual(erros,[]);
+    await ctx.close();
+  });
+
+  await b.close();s.close();
+  const falhas=R.filter(r=>r[1]!=='OK');
+  console.log('\n'+R.length+' testes, '+(R.length-falhas.length)+' ok, '+falhas.length+' falharam');
+  require('fs').writeFileSync(require('path').join(__dirname,'resultado.json'),JSON.stringify(R,null,1));
+  process.exit(falhas.length?1:0);
+})();

@@ -1,0 +1,14 @@
+/* Configuração pública do PWA. Tudo aqui fica VISÍVEL na internet (GitHub Pages): nada de senhas ou segredos.
+   - clientId: "ID do cliente" OAuth do Google Cloud (tipo Aplicativo da Web). Não é segredo.
+   - spreadsheetId: ID da planilha (o trecho entre /d/ e /edit no endereço). A proteção é o compartilhamento da planilha:
+     deixe-a restrita só à sua conta.
+   - redirectUri: endereço EXATO do app, igual ao cadastrado no Google Cloud (com a barra final).
+   - titularPadrao: nome do titular preferido ao sugerir o cartão no mapeamento de faturas (opcional). */
+window.CD_CONFIG={
+  clientId:'',
+  spreadsheetId:'',
+  redirectUri:'',
+  scope:'https://www.googleapis.com/auth/spreadsheets',
+  titularPadrao:'',
+  intervaloLeitura:30000
+};

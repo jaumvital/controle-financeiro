@@ -1,0 +1,98 @@
+/* Gera src/app.html a partir do HTML do artefato (original.html, que NÃO vai para o repositório).
+   - remove o Google Fonts (script/estilo de terceiros);
+   - remove a migração única de categorias (contém descrições pessoais reais);
+   - remove o nome fixo do titular do cartão;
+   - troca o espelho antigo da planilha (reescrita diária) pela sincronização do shim;
+   - tira o ID real da planilha do código (vem do config).
+   Uso: node tools/prepara.js original.html src/app.html */
+'use strict';
+const fs=require('fs');
+const [,,ent='original.html',sai='src/app.html']=process.argv;
+let h=fs.readFileSync(ent,'utf8');
+
+function troca(antes,depois,desc){
+  const n=h.split(antes).length-1;
+  if(n!==1)throw new Error(`"${desc}": esperado 1 trecho, achei ${n}`);
+  h=h.replace(antes,()=>depois);
+}
+function corta(ini,fim,depois,desc){
+  const a=h.indexOf(ini),b=h.indexOf(fim,a+1);
+  if(a<0||b<0||h.indexOf(ini,a+1)>=0)throw new Error(`"${desc}": início/fim não encontrados de forma única`);
+  h=h.slice(0,a)+depois+h.slice(b);
+}
+
+/* 1. Google Fonts */
+troca('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">\n','','Google Fonts');
+
+/* 2. Cartão da planilha na tela de backup */
+corta('      <div class="card2">\n        <h2 style="margin:0">Planilha Google (tempo real)</h2>','      <div class="card2">\n        <h2 style="margin:0">1. Backup completo</h2>',
+`      <div class="card2">
+        <h2 style="margin:0">Planilha Google (banco de dados)</h2>
+        <p id="esp-status" class="nota-p" role="status" aria-live="polite">Planilha: aguardando conexão…</p>
+        <div class="bar-acoes"><a class="btn-link" id="esp-abrir" href="#" target="_blank" rel="noopener">Abrir planilha</a><button type="button" id="esp-sync">Sincronizar agora</button><button type="button" id="esp-sair" hidden>Desconectar</button></div>
+        <p class="nota-p">Os dados ficam na planilha. Cada alteração aparece na tela na hora, fica guardada neste aparelho e é enviada à planilha em ordem; só sai da fila depois que a planilha confirma. O app relê a planilha a cada 30 segundos com a tela aberta e ao voltar para ele. Não edite as colunas chave, versao e doc_json à mão.</p>
+        <div id="esp-migra" hidden>
+          <p class="nota-p"><b>Cópia única:</b> copia tudo do banco antigo do claude.ai para a planilha. Só roda com a aba "Dados" vazia e confere as contagens no final.</p>
+          <div class="bar-acoes"><button type="button" id="esp-migrar">Copiar banco antigo para a planilha</button></div>
+          <pre id="esp-migra-log" class="nota-p" style="white-space:pre-wrap;margin:0"></pre>
+        </div>
+      </div>
+`,'cartão da planilha');
+
+/* 3. Titular fixo do cartão */
+{const re=/\(!x\.titular\|\|x\.titular==='[^']*'\)/g;const n=(h.match(re)||[]).length;if(n!==1)throw new Error('titular fixo: achei '+n);
+ h=h.replace(re,()=>"(!x.titular||x.titular===((window.CD_CONFIG||{}).titularPadrao||''))")}
+
+/* 4. Migração única de categorias (já executada; contém dados pessoais) — mantém só mgDescBase, usada na projeção */
+corta('/* ===== Migração única: grupos e categorias novos ===== */','/* ===== Mais → Categorias e Metas ===== */',
+"/* tira o sufixo de parcela (\"Loja 3/10\" -> \"Loja\") */\nfunction mgDescBase(s){return String(s||'').replace(/\\s*\\(?\\d+\\/\\d+\\)?\\s*$/,'').trim()}\n\n\n",'migração de categorias');
+troca('ligaCart();ligaMigra();ligaCats();','ligaCart();ligaCats();','chamada ligaMigra');
+
+/* 5. Espelho antigo → sincronização do shim */
+corta('/* ===== Planilha Google em tempo real (espelho do banco) ===== */','\nmontaPeriodos();atualizaPeriodos();',
+`/* ===== Planilha Google (banco de dados, via shim.js) ===== */
+/* toda gravação limpa a memória curta de leituras (leMes); a fila e o envio à planilha ficam no shim */
+function espEmbrulha(d){
+  function doc(p){var r=d.doc(p);return Object.assign({},r,{set:function(o){limpaLeituras();return r.set(o)},update:function(o){limpaLeituras();return r.update(o)}})}
+  function collection(c){var r=d.collection(c);return Object.assign({},r,{add:function(o){limpaLeituras();return r.add(o)},doc:function(id){return doc(c+'/'+r.doc(id).id)}})}
+  return {doc:doc,collection:collection};
+}
+function espInicia(){
+  var S=window.CDSync;if(!S)return;
+  var cfg=window.CD_CONFIG||{},ab=$('esp-abrir');
+  if(ab){if(cfg.spreadsheetId)ab.href='https://docs.google.com/spreadsheets/d/'+encodeURIComponent(cfg.spreadsheetId)+'/edit';else ab.hidden=true}
+  var b=$('esp-sync');if(b)b.addEventListener('click',function(){S.agora(true)});
+  var sa=$('esp-sair');if(sa&&S.modo==='pwa')sa.addEventListener('click',function(){S.sair()});
+  S.onEstado(function(e){
+    var p=$('esp-status');if(p){p.textContent=e.texto;p.classList.toggle('esp-erro',e.fase==='erro'||e.conflitos>0||e.duplicados.length>0)}
+    if(sa)sa.hidden=!(S.modo==='pwa'&&e.conectado);
+  });
+  if(S.modo==='artefato'&&$('esp-migra')){
+    $('esp-migra').hidden=false;
+    $('esp-migrar').addEventListener('click',async function(){
+      var log=$('esp-migra-log'),bt=this;
+      if(!confirm('Copiar todo o banco antigo do claude.ai para a planilha? Só funciona com a aba "Dados" vazia.'))return;
+      bt.disabled=true;
+      try{
+        var nomes=['config','fixos','parcelamentos','historico'].concat(nomesMeses('todos'));
+        var r=await S.migrar(nomes,function(t){log.textContent=t});
+        log.textContent=(r.confere?'CONCLUÍDO: contagens conferem.':'ATENÇÃO: contagens NÃO conferem: '+r.diferencas.join(', '))+'\\nTotal copiado: '+r.total+'\\n'+Object.keys(r.porColecao).filter(function(k){return r.porColecao[k]}).map(function(k){return k+': '+r.porColecao[k]+' → lido de volta '+(r.lidoDeVolta[k]||0)}).join('\\n');
+      }catch(e){log.textContent='Parou: '+(e&&e.message||e)}
+      finally{bt.disabled=false}
+    });
+  }
+}
+`,'espelho antigo');
+
+/* 6. Mensagens que citavam só o claude.ai */
+troca("aviso('O banco não está disponível nesta visualização. Abra o artefato pelo claude.ai, com a sua conta.');","aviso('O banco não está disponível nesta visualização.');",'semBanco');
+
+/* conferências finais: nada de ID real, nomes pessoais conhecidos ou recursos de terceiros */
+/* termos proibidos: genéricos aqui; os pessoais ficam em proibido.local.txt (um por linha, FORA do git) */
+const proibido=['fonts.googleapis','MG_DESC'].concat(fs.existsSync('proibido.local.txt')?fs.readFileSync('proibido.local.txt','utf8').split('\n').map(x=>x.trim()).filter(Boolean):[]);
+if(/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,}/.test(h))throw new Error('ID de planilha fixo no código');
+const achados=proibido.filter(p=>h.includes(p));
+if(achados.length)throw new Error('Ainda contém: '+achados.join(', '));
+const ext=[...h.matchAll(/(?:src|href)\s*=\s*["']?(https?:[^"' >]+)/g)].map(m=>m[1]).filter(u=>!/^https:\/\/docs\.google\.com\/spreadsheets\/d\/'\+/.test(u));
+fs.writeFileSync(sai,h);
+console.log('ok:',sai,h.length,'bytes; endereços externos em src/href:',ext.length?ext:'nenhum');

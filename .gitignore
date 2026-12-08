@@ -1,0 +1,6 @@
+original.html
+config.artefato.json
+dist/artefato/
+node_modules/
+tests/resultado.json
+proibido.local.txt
