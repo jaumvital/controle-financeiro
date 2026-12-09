@@ -279,6 +279,40 @@ async function editaPrevisto(pg,desc,valor){
     await ctx.close();
   });
 
+  await caso('12b. Artefato: cópia do banco antigo pelo botão, sem janelas do navegador, com contagens conferidas',async()=>{
+    const fs=require('fs'),path=require('path');
+    const html=fs.readFileSync(path.join(__dirname,'..','dist','artefato','index.html'),'utf8').replace(/window\.CD_CONFIG=\{"spreadsheetId":"[^"]*"/,'window.CD_CONFIG={"spreadsheetId":"PLANILHA-TESTE"');
+    const pl=new Planilha();   /* planilha nova, vazia */
+    const ctx=await b.newContext({viewport:{width:390,height:844}});
+    await ctx.exposeBinding('__mcp',async(_,tool,inp)=>{
+      if(tool==='get_values')return{values:pl.get(inp.range).map(l=>l.map(v=>v===''?'':String(v)))};
+      if(tool==='update_values'){pl.put(inp.range,inp.values);return{content:{}}}
+      if(tool==='append_values')return{content:{updates:{updatedRange:pl.append(inp.range,inp.values)}}};
+      throw new Error('ferramenta '+tool);
+    });
+    const velho=semente();velho[COL+'/b2']=Object.assign({},velho[COL+'/base1'],{descricao:'=Fórmula não'});velho['historico/h1']={quando:'2026-01-01T00:00:00Z',resumo:'x',operacao:'criar'};
+    await ctx.addInitScript(v=>{
+      const db={collection:n=>({get:async()=>({docs:Object.keys(v).filter(k=>k.split('/')[0]===n).map(k=>({id:k.split('/')[1],data:()=>JSON.parse(JSON.stringify(v[k]))}))})})};
+      window.claude={use:async n=>n==='mcp'?{callTool:(srv,tool,inp)=>window.__mcp(tool,inp).then(p=>({payload:p}))}:n==='db'?db:null};
+    },velho);
+    const pg=await ctx.newPage();const erros=[],janelas=[];pg.on('pageerror',e=>erros.push(e.message));pg.on('dialog',d=>{janelas.push(d.message());d.dismiss()});
+    await pg.route('http://artefato.teste/',r=>r.fulfill({status:200,contentType:'text/html',body:html}));
+    await pg.goto('http://artefato.teste/');
+    await pg.waitForFunction(()=>window.CDSync&&CDSync.estado().fase==='ok');
+    await pg.evaluate(()=>document.getElementById('esp-migrar').click());
+    assert.match(await pg.textContent('#esp-migrar'),/Toque de novo/);
+    assert.strictEqual(pl.linhas?pl.abas.Dados.length<=1:true,true);   /* 1º toque não copia nada */
+    await pg.evaluate(()=>document.getElementById('esp-migrar').click());
+    await pg.waitForFunction(()=>/CONCLUÍDO|ATENÇÃO|Parou/.test(document.getElementById('esp-migra-log').textContent),null,{timeout:30000});
+    const log=await pg.textContent('#esp-migra-log');
+    assert.match(log,/CONCLUÍDO/,log);assert.match(log,/Total copiado: 6/,log);
+    assert.deepStrictEqual(janelas,[],'abriu janela do navegador: '+janelas.join(' | '));
+    assert.deepStrictEqual(erros,[]);
+    /* texto que começa com "=" vai com apóstrofo na coluna legível (o conector grava como digitado) */
+    assert.ok(pl.abas.Dados.some(l=>l[6]==="'=Fórmula não"));
+    await ctx.close();
+  });
+
   await caso('13. Pendência presa: alerta fixo, exportar e importar num app novo sem duplicar',async()=>{
     const pl=new Planilha();pl.semear(semente());
     const t=await abre(Object.assign({planilha:pl,config:{alertaPendenciaMin:0.05}},o));   /* alerta após 3 s no teste; 5 min no app */

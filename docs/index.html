@@ -5507,7 +5507,14 @@ function espInicia(){
     $('esp-migra').hidden=false;
     $('esp-migrar').addEventListener('click',async function(){
       var log=$('esp-migra-log'),bt=this;
-      if(!confirm('Copiar todo o banco antigo do claude.ai para a planilha? Só funciona com a aba "Dados" vazia.'))return;
+      /* confirmação na própria página (o claude.ai bloqueia confirm/alert): 1º toque arma, 2º toque copia */
+      if(bt.dataset.conf!=='1'){
+        bt.dataset.conf='1';bt.textContent='Toque de novo para confirmar a cópia';
+        log.textContent='Vai copiar todo o banco antigo do claude.ai para a planilha. Só funciona com a aba "Dados" vazia.';
+        clearTimeout(bt._t);bt._t=setTimeout(function(){bt.dataset.conf='';bt.textContent='Copiar banco antigo para a planilha';if(log.textContent.indexOf('Vai copiar')===0)log.textContent=''},10000);
+        return;
+      }
+      clearTimeout(bt._t);bt.dataset.conf='';bt.textContent='Copiar banco antigo para a planilha';
       bt.disabled=true;
       try{
         var nomes=['config','fixos','parcelamentos','historico'].concat(nomesMeses('todos'));
