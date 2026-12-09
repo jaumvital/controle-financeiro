@@ -1952,6 +1952,37 @@ details.rq .nota-p{margin:6px 0 0}
 .wl-tp .wl-r.nd .dot{background:repeating-linear-gradient(135deg,#F2B84B 0 3px,#F8D99A 3px 6px)}
 .wl-tp .wl-ndt{font-size:12px;color:#A26A00;white-space:nowrap}
 .wl-tp .wl-il{padding:0 0 6px 18px}
+/* ===== Parcelas no visual novo ===== */
+.pcx2 .pcx-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.pcx2 .pcx-big{font-size:30px;font-weight:800;color:#1d2329;display:block;line-height:1.1}
+.pcx2 .pcx-sub{font-size:13px;color:#5B6770}
+.pcx-fol{display:grid;justify-items:start;text-align:left;background:#E6F4EC;border-radius:14px;padding:8px 12px}
+.pcx-fol span{font-size:12px;color:#3B4750}.pcx-fol b{font-size:18px;color:var(--vd);font-variant-numeric:tabular-nums}.pcx-fol b.neg{color:#C0362C}.pcx-fol small{font-size:11.5px;color:#5B6770}
+.pcx-st{display:flex;gap:6px;height:150px;align-items:stretch;margin:6px 0 4px}
+.pcx-sc{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.pcx-sc s{text-decoration:none;font-size:10px;font-weight:600;color:#5B6770;min-height:14px;white-space:nowrap}
+.pcx-sw{flex:1;width:100%;display:flex;align-items:flex-end;border-bottom:1px solid var(--line)}
+.pcx-sp{width:100%;display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:2px;background:#E9EEEC}
+.pcx-sp i{display:block;min-height:2px}
+.pcx-sc u{text-decoration:none;font-size:10.5px;color:#5B6770;margin-top:4px}
+.pcx-lib{font-size:13.5px;color:#1d2329;background:#F4F7F6;border-radius:12px;padding:9px 12px;margin:10px 0 4px}
+.pcx-lib[hidden]{display:none}
+.pcx2 details.cd{margin-top:10px}
+.pcx-ls{display:grid}
+.pcx-it{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0!important;background:none!important;box-shadow:none!important;border-radius:0!important;padding:12px 0;border-top:1px solid rgba(0,0,0,.06)!important;text-align:left;font:inherit;color:#1d2329;cursor:pointer}
+.pcx-ls>.pcx-it:first-child{border-top:0!important}
+.pcx-it .dot{width:10px;height:10px;border-radius:50%;display:block}
+.pcx-in{display:grid;gap:4px;min-width:0}
+.pcx-in>b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcx-in small{font-size:12.5px;color:#5B6770}
+.pcx-pb{display:block;height:6px;border-radius:999px;background:#E9EEEC;overflow:hidden;max-width:220px}.pcx-pb i{display:block;height:100%;border-radius:999px}
+.pcx-iv{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pcx-ld{padding:0 0 10px 20px}.pcx-ld[hidden]{display:none}
+.pcx-res{display:grid;gap:10px;margin-top:12px}
+.pcx-mini-t{font-size:12px;font-weight:700;color:#5B6770;text-transform:uppercase;letter-spacing:.03em}
+.pcx-res .pcx-bars{min-height:80px}
+:root[data-theme="dark"] .pcx-lib,:root[data-theme="dark"] .pcx-fol{background:var(--bg)}:root[data-theme="dark"] .pcx-it,:root[data-theme="dark"] .pcx2 .pcx-big{color:var(--fg)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pcx-lib,:root:not([data-theme="light"]) .pcx-fol{background:var(--bg)}:root:not([data-theme="light"]) .pcx-it,:root:not([data-theme="light"]) .pcx2 .pcx-big{color:var(--fg)}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -4868,24 +4899,61 @@ function pcxBarras(vals,rot,alt){
   });
   return box;
 }
+var PCX_COR=['#1FB5A3','#3986C9','#8B6FE0','#E9A23B','#E1618B','#5AA55A','#8A97A3'];
 function atualizaParcelas(){
   if(!pcx.root)return;
   var g=$('pcx-graf'),l=$('pcx-lista'),e=$('pcx-estado');if(!g)return;
   if(pcx.erro){e.textContent=pcx.erro;e.hidden=false}else e.hidden=true;
-  if(!pcx.fixos){g.textContent='Carregando…';l.textContent='';$('pcx-hoje').textContent='';return}
-  var ms=pcxMeses(14),fo=ms.map(pcxFolga);
-  $('pcx-hoje').textContent=fmtS(fo[0]);$('pcx-hoje').className='pcx-big '+(fo[0]<0?'neg':'pos');$('pcx-hoje-r').textContent='em '+mnome(ms[0]);
-  g.textContent='';g.append(pcxBarras(fo,ms.map(function(m){return mabrev(m)})));
+  if(!pcx.fixos){g.textContent='Carregando…';l.textContent='';$('pcx-mes').textContent='';$('pcx-hoje').textContent='';return}
+  var ms=pcxMeses(14),m12=ms.slice(0,12),fo=ms.map(pcxFolga);
+  $('pcx-hoje').textContent=fmtS(fo[0]);$('pcx-hoje').className=fo[0]<0?'neg':'';$('pcx-hoje-r').textContent='por mês em '+mnome(ms[0]);
   var calc=$('pcx-calc');calc.textContent='';
   var D=pcxDet(ms[0]),m0=ms[0],sp=D.sobra;
   [['Receita mensal base',D.rec],['Sobra mínima'+(sp.tem?' (meta de '+String(sp.p).replace('.',',')+'%)':' (sem meta de Sobras em '+m0.slice(0,4)+')'),-sp.c],['Parcelas já lançadas',-D.parc],['Verba do dia a dia'+(D.verbaLanc?'':' (padrão)'),-D.verba],['Demais despesas lançadas e recorrências',-D.demais]].forEach(function(x){calc.append(h('div',{class:'vb-row'},h('span',{text:x[0]}),h('b',{text:fmtN(x[1])})))});
   calc.append(h('div',{class:'vb-row'},h('span',null,h('b',{text:'Folga de '+mnome(m0)})),h('b',{text:fmtN(fo[0])})));
-  // parcelas que já existem
-  var por={};ms.forEach(function(m,i){(pcx.docs[m]||[]).forEach(function(d){if(d.excluido_em||d.e_fatura||d.tipo!=='parcelada')return;var b=mgDescBase(d.descricao),o=por[b]||(por[b]={d:b,v:0,fim:m,ini:m,atual:null});var v=d.realizado_c!=null?d.realizado_c:(d.previsto_c||0);if(m>o.fim)o.fim=m;if(m<o.ini)o.ini=m;if(o.atual==null||m===ms[0]||(o.ini===m))o.atual=v})});
-  var arr=Object.keys(por).map(function(k){return por[k]}).sort(function(a,b){return b.atual-a.atual});
+  /* cada compra parcelada (pela descrição sem o "3/10"), com o valor em cada mês */
+  var por={};
+  ms.forEach(function(m){(pcx.docs[m]||[]).forEach(function(d){if(d.excluido_em||d.e_fatura||d.tipo!=='parcelada')return;
+    var b=mgDescBase(d.descricao),o=por[b]||(por[b]={d:b,pag:d.pagamento,v:{},ini:m,fim:m,n:null,tot:null,nm:null});
+    var v=d.realizado_c!=null?d.realizado_c:(d.previsto_c||0);o.v[m]=(o.v[m]||0)+v;if(m<o.ini)o.ini=m;if(m>o.fim)o.fim=m;
+    if(d.parcela_n&&(o.nm==null||m<o.nm)){o.nm=m;o.n=+d.parcela_n;o.tot=+d.parcela_total||null}})});
+  var arr=Object.keys(por).map(function(k){var o=por[k];o.atual=o.v[ms[0]]||o.v[o.ini]||0;
+    if(o.n!=null&&o.nm>ms[0])o.n=o.n-(ms.indexOf(o.nm));o.falta=ms.reduce(function(a,m){return a+(o.v[m]||0)},0);return o}).sort(function(a,b){return b.atual-a.atual});
+  arr.forEach(function(o,i){o.c=PCX_COR[i%PCX_COR.length]});
+  var tm=m12.map(function(m){return arr.reduce(function(a,o){return a+(o.v[m]||0)},0)});
+  $('pcx-mes').textContent=fmtR(tm[0]);
+  var nAt=arr.filter(function(o){return o.v[ms[0]]}).length;
+  $('pcx-mes-s').textContent=arr.length?'por mês em '+mnome(ms[0])+' · '+nAt+(nAt===1?' compra':' compras'):'nenhuma parcela de cartão';
+  /* gráfico: barras empilhadas por compra nos próximos 12 meses */
+  g.textContent='';
+  if(arr.length){
+    var mx=Math.max.apply(null,tm.concat([1])),bx=h('div',{class:'pcx-st'});
+    m12.forEach(function(m,i){var col=h('div',{class:'pcx-sc',title:rotuloMes(m)+': '+fmtR(tm[i])}),pil=h('div',{class:'pcx-sp',style:'height:'+(tm[i]/mx*100)+'%'});
+      arr.forEach(function(o){var v=o.v[m]||0;if(v>0)pil.append(h('i',{style:'flex:'+v+';background:'+o.c}))});
+      col.append(h('s',{text:i===0||pcxK(tm[i])!==pcxK(tm[i-1])?(tm[i]>0?pcxK(tm[i]):'0'):''}),h('div',{class:'pcx-sw'},pil),h('u',{text:mabrev(m)}));bx.append(col)});
+    g.append(bx);
+  }
+  /* quando libera */
+  var lib=$('pcx-libera'),txt='';
+  for(var i=1;i<m12.length;i++){if(tm[i]<tm[i-1]-50){var fins=arr.filter(function(o){return o.fim===m12[i-1]}).map(function(o){return o.d});txt='Em '+mnome(m12[i])+' libera '+fmtR(tm[i-1]-tm[i])+(fins.length?' ('+fins.slice(0,2).join(', ')+(fins.length>2?' e mais '+(fins.length-2):'')+(fins.length===1?' acaba)':' acabam)'):'')+'.';break}}
+  if(!txt)txt=arr.length?'Nenhuma parcela termina nos próximos 12 meses.':'';
+  lib.textContent=txt;lib.hidden=!txt;
+  /* lista */
   l.textContent='';
   if(!arr.length)l.append(h('p',{class:'nota-p',text:'Nenhuma parcela de cartão nos próximos meses.'}));
-  arr.forEach(function(o){l.append(h('div',{class:'vb-row'},h('span',null,o.d,h('small',{text:' · termina em '+mesCurto(o.fim)})),h('b',{text:fmtR(o.atual)})))});
+  arr.forEach(function(o){
+    var pr=o.n&&o.tot?Math.min(1,o.n/o.tot):null,det=h('div',{class:'pcx-ld',hidden:true},
+      h('div',{class:'vb-row'},h('span',{text:'Falta pagar (a partir de '+mnome(ms[0])+')'}),h('b',{text:fmtR(o.falta)})),
+      h('div',{class:'vb-row'},h('span',{text:'Última parcela'}),h('b',{text:rotuloMes(o.fim).toLowerCase()})));
+    var row=h('button',{type:'button',class:'pcx-it','aria-expanded':'false'},
+      h('i',{class:'dot',style:'background:'+o.c}),
+      h('span',{class:'pcx-in'},h('b',null,o.pag?logoPag(o.pag):null,o.d),
+        h('small',{text:(o.n&&o.tot?o.n+' de '+o.tot+' · ':'')+'termina '+mesCurto(o.fim)+(o.pag?' · '+nomeCartaoD(o.pag):'')}),
+        pr!=null?h('span',{class:'pcx-pb'},h('i',{style:'width:'+(pr*100)+'%;background:'+o.c})):null),
+      h('b',{class:'pcx-iv',text:fmtR(o.atual)}));
+    row.addEventListener('click',function(){var a=row.getAttribute('aria-expanded')!=='true';row.setAttribute('aria-expanded',String(a));det.hidden=!a});
+    l.append(row,det);
+  });
   pcxSimula();
 }
 function pcxSimula(){
@@ -4897,10 +4965,10 @@ function pcxSimula(){
   var cls=neg?'bad':(ap?'warn':'ok'),tit=neg?'Não cabe na folga mensal':(ap?'Cabe, mas apertado':'Cabe na folga mensal');
   var txt=n+' × '+fmtR(p)+'. '+(neg?mnome(meses[imin])+' fecha em '+fmtS(min)+(neg>1?' e '+(neg-1)+' outro(s) mês(es) também ficam negativos':'')+'.':'A menor folga fica em '+fmtS(min)+', em '+mnome(meses[imin])+'.');
   out.append(h('div',{class:'pcx-ver '+cls},h('b',{text:tit}),txt));
-  out.append(pcxBarras(dep.slice(0,24),meses.slice(0,24).map(function(m){return mabrev(m)}),80));
+  out.append(h('div',{class:'pcx-mini-t',text:'Folga em cada mês depois da compra'}),pcxBarras(dep.slice(0,12),meses.slice(0,12).map(function(m){return mabrev(m)}),64));
   var tb=h('table',{class:'pcx-tab'},h('tr',null,h('th',{text:'Mês'}),h('th',{text:'Antes'}),h('th',{text:'Parcela'}),h('th',{text:'Depois'})));
   meses.slice(0,36).forEach(function(m,i){tb.append(h('tr',null,h('td',{text:mesCurto(m)}),h('td',{text:fmtN(antes[i])}),h('td',{text:'− '+brl(p)}),h('td',{class:dep[i]<0?'neg':(dep[i]<15000?'low':''),text:fmtN(dep[i])})))});
-  out.append(h('div',{class:'pcx-rol'},tb));
+  out.append(h('details',{class:'cd pcx-mm'},h('summary',{text:'Ver mês a mês'}),h('div',{class:'pcx-rol'},tb)));
   if(n>36)out.append(h('p',{class:'nota-p',text:'Mostrando os 36 primeiros meses.'}));
   var fora=meses.filter(function(m){return pcx.docs[m]===undefined});
   if(fora.length)out.append(h('p',{class:'nota-p',text:'De '+rotuloMes(fora[0]).toLowerCase()+' em diante o app não carrega lançamentos: o cálculo usa só as recorrências e a verba padrão, e ignora parcelas e despesas que existirem nesses meses.'}));
@@ -4911,25 +4979,28 @@ function pcxSimula(){
   }
 }
 function montaParcelas(){
-  var r=h('div',{class:'pcx'});
+  var r=h('div',{class:'pcx pcx2'});
   r.append(h('p',{id:'pcx-estado',class:'erro',hidden:true}));
-  var f=card2('','Folga para parcelar',null,'alvo');
-  f.append(h('div',null,h('span',{id:'pcx-hoje',class:'pcx-big'}),h('small',{id:'pcx-hoje-r',class:'nota-s'})),h('p',{class:'nota-p',text:'Quanto sobra da receita base, mês a mês, depois da sobra mínima da sua meta e de tudo que já está lançado (fixas, parcelas, verba e demais despesas). Sobe quando as parcelas acabam.'}),h('div',{id:'pcx-graf'}),
-    h('details',{class:'cd'},h('summary',{text:'Como calculei'}),h('div',{id:'pcx-calc',class:'vb-lista'})));
+  /* 1. resumo: quanto já está comprometido por mês, como cai nos próximos 12 meses e a folga para novas parcelas */
+  var f=card2('pcx-r1','Parcelas no cartão',null,'cal');
+  var rec=h('input',{id:'pcx-rec',type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Receita mensal base'});pcxMoedaBlur(rec);
+  f.append(h('div',{class:'pcx-top'},h('div',null,h('b',{id:'pcx-mes',class:'pcx-big'}),h('span',{id:'pcx-mes-s',class:'pcx-sub'})),
+      h('div',{class:'pcx-fol'},h('span',{text:'Folga para novas parcelas'}),h('b',{id:'pcx-hoje'}),h('small',{id:'pcx-hoje-r'}))),
+    h('div',{id:'pcx-graf'}),h('p',{id:'pcx-libera',class:'pcx-lib'}),
+    h('details',{class:'cd pcx-cc'},h('summary',{text:'Como calculei a folga'}),h('div',{id:'pcx-calc',class:'vb-lista'}),
+      h('div',{class:'campos'},h('label',{for:'pcx-rec',class:'larga'},'Receita mensal base (sua premissa)',rec)),
+      h('p',{id:'pcx-erro',class:'erro',hidden:true}),h('div',{class:'bar-acoes',style:'margin-top:8px'},h('button',{type:'button',class:'primary',text:'Salvar premissa',onclick:pcxSalvaCfg}))));
   r.append(f);
-  var s=card2('','Simular uma compra parcelada',null,'carteira');
+  /* 2. a lista das compras parceladas */
+  var l=card2('','Suas parcelas',null,'lista');l.append(h('div',{id:'pcx-lista',class:'pcx-ls'}));r.append(l);
+  /* 3. simulador enxuto */
+  var sm=card2('','Cabe mais uma?',null,'carteira');
   var sel=h('select',{id:'pcx-ini','aria-label':'Primeira parcela'});pcxMeses(14).slice(1).forEach(function(m){sel.append(h('option',{value:m,text:rotuloMes(m).toLowerCase()}))});
   var tot=h('input',{id:'pcx-total',type:'text',inputmode:'decimal',autocomplete:'off',placeholder:'0,00','aria-label':'Valor total'}),nn=h('input',{id:'pcx-n',type:'text',inputmode:'numeric',autocomplete:'off',value:'10','aria-label':'Número de parcelas'});
   [tot,nn].forEach(function(x){x.addEventListener('input',pcxSimula)});pcxMoedaBlur(tot);sel.addEventListener('change',pcxSimula);
-  s.append(h('div',{class:'campos'},h('label',{for:'pcx-total',class:'larga'},'Valor total (R$)',tot),h('label',{for:'pcx-n'},'Parcelas',nn),h('label',{for:'pcx-ini'},'Primeira parcela',sel)),h('div',{id:'pcx-res',style:'display:grid;gap:10px;margin-top:10px'}));
-  r.append(s);
-  var l=card2('','Parcelas que já existem',null,'lista');l.append(h('div',{id:'pcx-lista',class:'vb-lista'}));r.append(l);
-  var p=card2('','Premissa',null,'bank');
-  p.append(h('p',{class:'nota-p',text:'Receita mensal usada na folga (a base da sua meta de Sobras). A sobra mínima vem da tela de Metas de cada ano; o resto vem dos seus lançamentos.'}),
-    h('div',{class:'campos'},h('label',{for:'pcx-rec',class:'larga'},'Receita mensal base',h('input',{id:'pcx-rec',type:'text',inputmode:'decimal',autocomplete:'off'}))),
-    h('p',{id:'pcx-erro',class:'erro',hidden:true}),h('div',{class:'bar-acoes',style:'margin-top:8px'},h('button',{type:'button',class:'primary',text:'Salvar premissa',onclick:pcxSalvaCfg})));
-  r.append(p);
-  ['pcx-rec'].forEach(function(id){var el=r.querySelector('#'+id);if(el)pcxMoedaBlur(el)});pcx.root=r;pcxCfgNaTela();return r;
+  sm.append(h('div',{class:'campos pcx-cs'},h('label',{for:'pcx-total',class:'larga'},'Valor total da compra (R$)',tot),h('label',{for:'pcx-n'},'Parcelas',nn),h('label',{for:'pcx-ini'},'Primeira parcela',sel)),h('div',{id:'pcx-res',class:'pcx-res'}));
+  r.append(sm);
+  pcx.root=r;pcxCfgNaTela();return r;
 }
 
 /* ----- Detalhes e Reservas (primeira versão) ----- */
