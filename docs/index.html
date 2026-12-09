@@ -5075,7 +5075,7 @@ function blocoCarteira(ym,VP){
     if(nds)lg2.append(rw({n:nds.n,v:nds.v},'nd'));
     /* quadro "Faturas do mês": rosca com seletor por cartão ou por tipo de gasto */
     topo=card2('d-card wl-fx','Faturas do mês',null,'carteira');
-    var modo=(function(){try{return localStorage.getItem('despesas_fatv')==='tipo'?'tipo':'cartao'}catch(e){return 'cartao'}})();
+    var modo='cartao';
     var corpo=h('div',{class:'wl-fxc'}),sg=h('div',{class:'wl-fsg',role:'group','aria-label':'Ver faturas por'});
     function porCartao(){return cred.filter(function(k){return V[k]>0}).map(function(k){var mk=marcaPag(k);return{v:V[k],c:BRAND_C[mk]||cor[k],n:nomeCartaoD(k),k:k}})}
     /* por tipo de gasto: a categoria de cada compra (parcelas incluídas na categoria delas); 5 maiores, o resto em Outros; não detalhado à parte */
@@ -5104,7 +5104,7 @@ function blocoCarteira(ym,VP){
       else corpo.append(roscaG(it,fmtR(tt),'em '+it.length+(it.length===1?' cartão':' cartões')));
       sg.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===modo))})}
     [['cartao','Por cartão'],['tipo','Por tipo de gasto']].forEach(function(o){var b=h('button',{type:'button',text:o[1]});b.dataset.m=o[0];b.addEventListener('click',function(){modo=o[0];try{localStorage.setItem('despesas_fatv',modo)}catch(e){}desenha()});sg.append(b)});
-    topo.append(sg,corpo);desenha();
+    topo.append(corpo);desenha();
   }
   /* uma carteira só: à vista em cima, crédito embaixo, com um separador entre os dois */
   var lc=card2('d-card wl-cart','Carteira',null,'bank');
