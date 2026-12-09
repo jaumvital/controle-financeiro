@@ -137,8 +137,9 @@ function espInicia(){
 `,'espelho antigo');
 
 /* 5b. Ajuste do menu de baixo (--nav-lift) é para a barra do app do Claude no iPhone. No app instalado (PWA) não há essa barra:
-   o ajuste subia o menu 62 px e deixava o conteúdo aparecer embaixo dele. Só vale dentro do claude.ai. */
-troca("var lift=(W<900&&cheia&&y<80)?62:0;","var noClaude=!(window.CDSync&&CDSync.modo==='pwa');var lift=(noClaude&&W<900&&cheia&&y<80)?62:0;",'nav-lift só no claude.ai');
+   o ajuste subia o menu 62 px e deixava o conteúdo aparecer embaixo dele. Só vale dentro do claude.ai, que sempre abre o artefato num quadro (iframe); o PWA abre direto.
+   Não usar CDSync aqui: este script roda antes do shim.js e a 1ª medição subia o menu por meio segundo. */
+troca("var lift=(W<900&&cheia&&y<80)?62:0;","var noClaude=(function(){try{return window.self!==window.top}catch(e){return true}})();var lift=(noClaude&&W<900&&cheia&&y<80)?62:0;",'nav-lift só no claude.ai');
 
 /* 6. Mensagens que citavam só o claude.ai */
 troca("aviso('O banco não está disponível nesta visualização. Abra o artefato pelo claude.ai, com a sua conta.');","aviso('O banco não está disponível nesta visualização.');",'semBanco');

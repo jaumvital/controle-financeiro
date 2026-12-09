@@ -398,7 +398,10 @@ async function editaPrevisto(pg,desc,valor){
     const t=await abre(o);
     /* simula o iPhone: tela 50 px maior que a janela, como no app instalado */
     await t.ctx.addInitScript(()=>{Object.defineProperty(screen,'height',{configurable:true,get:()=>window.innerHeight+50})});
+    /* registra cada valor de --nav-lift desde o primeiro instante (a piscada ao abrir também conta) */
+    await t.ctx.addInitScript(()=>{window.__lifts=[];const sp=CSSStyleDeclaration.prototype.setProperty;CSSStyleDeclaration.prototype.setProperty=function(k,v){if(k==='--nav-lift')window.__lifts.push(v);return sp.apply(this,arguments)}});
     await t.pg.reload();await t.pg.waitForFunction(()=>window.CDSync&&CDSync.estado().fase==='ok');await t.pg.waitForTimeout(700);
+    const lifts=await t.pg.evaluate(()=>window.__lifts);assert.ok(lifts.length&&lifts.every(v=>v==='0px'),'menu subiu em algum momento: '+lifts.join(','));
     const r=await t.pg.evaluate(()=>{const n=document.querySelector('.nav').getBoundingClientRect();return{lift:getComputedStyle(document.documentElement).getPropertyValue('--nav-lift').trim(),base:Math.round(n.bottom),H:innerHeight}});
     assert.strictEqual(r.lift,'0px',JSON.stringify(r));assert.strictEqual(r.base,r.H,'menu colado na borda: '+JSON.stringify(r));
     await t.fecha();

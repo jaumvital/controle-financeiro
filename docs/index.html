@@ -1596,7 +1596,7 @@ details.rq .nota-p{margin:6px 0 0}
   function ajusta(){
     var W=window.innerWidth,H=window.innerHeight,S=screen.height||0;
     var y=window.scrollY||window.pageYOffset||0,folga=S-H,cheia=folga>=30&&folga<=70;
-    var noClaude=!(window.CDSync&&CDSync.modo==='pwa');var lift=(noClaude&&W<900&&cheia&&y<80)?62:0;
+    var noClaude=(function(){try{return window.self!==window.top}catch(e){return true}})();var lift=(noClaude&&W<900&&cheia&&y<80)?62:0;
     if(lift!==ult){ult=lift;document.documentElement.style.setProperty('--nav-lift',lift+'px')}
   }
   window.addEventListener('resize',ajusta);
