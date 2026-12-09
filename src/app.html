@@ -1030,7 +1030,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   <div id="aviso" class="msg" role="status" hidden></div>
 
   <section id="v-inicio" aria-label="Início">
-    <div class="tit tc"><div class="tc-m"><svg class="folha" viewBox="0 0 48 40" aria-hidden="true"><path d="M23 37C9 35 2 23 5 5c13 2 21 13 18 32z" fill="#0F5A47"/><path d="M25 37C27 21 35 9 46 5c2 17-7 30-21 32z" fill="#1F7A5C"/><path d="M23 36C20 25 15 16 9 9M25 36c3-11 9-20 17-27" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg><div><h1>Controle</h1><p class="tc-s">Sua vida financeira em dia</p></div></div><div class="tit-r"><span data-sino></span><span data-vista></span><div class="bar periodo" data-periodo="mes"></div></div></div>
+    <div class="tit tc"><div class="tc-m"><svg class="folha logo-q" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="6" fill="#0B4F45"/><rect x="9" y="24" width="6" height="11" rx="1.5" fill="#3fc79a"/><rect x="19" y="18" width="6" height="17" rx="1.5" fill="#16A36A"/><rect x="29" y="11" width="6" height="24" rx="1.5" fill="#E9A23B"/></svg><div><h1>Controle</h1><p class="tc-s">Sua vida financeira em dia</p></div></div><div class="tit-r"><span data-sino></span><span data-vista></span><div class="bar periodo" data-periodo="mes"></div></div></div>
     <div id="inicio" style="display:grid;gap:18px;margin-top:14px"></div>
   </section>
 
@@ -1054,7 +1054,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   </section>
 
   <section id="v-analises" aria-label="Ano" hidden>
-    <div class="tit tc"><div class="tc-m"><svg class="folha" viewBox="0 0 48 40" aria-hidden="true"><path d="M23 37C9 35 2 23 5 5c13 2 21 13 18 32z" fill="#0F5A47"/><path d="M25 37C27 21 35 9 46 5c2 17-7 30-21 32z" fill="#1F7A5C"/><path d="M23 36C20 25 15 16 9 9M25 36c3-11 9-20 17-27" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg><div><h1>Controle</h1><p class="tc-s">Sua vida financeira em dia</p></div></div><div class="tit-r"><span data-sino></span><span data-vista></span><div class="bar periodo" data-periodo="ano"></div></div></div>
+    <div class="tit tc"><div class="tc-m"><svg class="folha logo-q" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="6" fill="#0B4F45"/><rect x="9" y="24" width="6" height="11" rx="1.5" fill="#3fc79a"/><rect x="19" y="18" width="6" height="17" rx="1.5" fill="#16A36A"/><rect x="29" y="11" width="6" height="24" rx="1.5" fill="#E9A23B"/></svg><div><h1>Controle</h1><p class="tc-s">Sua vida financeira em dia</p></div></div><div class="tit-r"><span data-sino></span><span data-vista></span><div class="bar periodo" data-periodo="ano"></div></div></div>
     <div id="painel" style="display:grid;gap:16px;margin-top:14px"></div>
   </section>
 
@@ -1712,6 +1712,12 @@ details.rq .nota-p{margin:6px 0 0}
 .pz-c>ul,.pz-c>*{min-width:0}
 #inicio .card2 .hd{min-width:0}#inicio .card2 .hd .tt{min-width:0}
 .fr-t b{font-size:15px}.fr-v{font-size:16.5px}
+.tit.tc .logo-q{width:46px;height:46px}
+.hz-h{font-size:12.5px;color:#CFE3DA;white-space:nowrap}
+.card2.hm{flex-wrap:wrap;align-items:center}
+.hm-x{flex-basis:100%;display:grid;gap:3px;margin-top:4px}
+.hm-x .kv{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-x .kv i{font-style:normal;font-weight:600}.hm-x .kv i.up{color:var(--good)}.hm-x .kv i.dn{color:var(--bad)}
 @media (max-width:899px){.tit.tc{position:relative!important;top:auto!important}}
 .fr-l{gap:12px}.fr-l .chv{margin-left:-4px}
 /* PC: verba e o que vem pela frente lado a lado; a rosca com a lista ao lado, na largura toda */
@@ -3289,16 +3295,18 @@ function desenhaInicio(){
       h('span',{class:'hz-r',text:s.futuro?'Saldo projetado':'Saldo do mês'}),
       h('b',{class:'hz-v'+(s.saldo<0?' neg':''),text:fmtS0(s.saldo),title:fmtS(s.saldo)}),
       pS==null?h('span',{class:'hz-c',text:'Sem mês anterior para comparar'}):h('span',{class:'hz-c'},h('i',{class:pS>=0?'up':'dn'},ico(pS>=0?'up':'down'),Math.abs(pS)+'%'),' em relação a '+mAnt)),
-    h('div',{class:'hz-d'},h('span',{class:'hz-i'},ico('carteira')),h('span',{class:'hz-r',text:'Em conta'}),h('b',{text:s.abPend?'calculando…':fmtS0(s.reserva),title:s.abPend?'':fmtS(s.reserva)}))));
+    h('div',{class:'hz-d'},h('span',{class:'hz-i'},ico('carteira')),h('span',{class:'hz-r',text:'Em conta'}),h('b',{text:s.abPend?'calculando…':fmtS0(s.reserva),title:s.abPend?'':fmtS(s.reserva)}),ja&&!s.abPend?h('span',{class:'hz-h',text:'Hoje '+fmtS(rr)}):null)));
   /* 2. receitas e despesas: a linha colorida embaixo é o quanto já foi recebido / pago */
-  function mini(cls,rot,val,feito,total,seta,oq){
+  function mini(cls,rot,val,feito,total,seta,oq,cmp){
     var p=ja&&total>0?Math.max(0,Math.min(1,feito/total)):0;
     return h('div',{class:'card2 hm '+cls,role:'group','aria-label':rot+' '+val+(ja?', '+Math.round(p*100)+'% '+oq:'')},
-      h('span',{class:'hm-i'},ico(seta)),h('div',{class:'hm-t'},h('span',{text:rot}),h('b',{text:val})),h('i',{class:'hm-b',style:'width:'+(p*100).toFixed(1)+'%'}));
+      h('span',{class:'hm-i'},ico(seta)),h('div',{class:'hm-t'},h('span',{text:rot}),h('b',{text:val})),
+      h('div',{class:'hm-x'},ja?h('div',{class:'kv',text:'falta '+fmtR(Math.max(0,total-feito))}):null,cmp),
+      h('i',{class:'hm-b',style:'width:'+(p*100).toFixed(1)+'%'}));
   }
   dash.append(h('div',{class:'hm2'},
-    mini('rc',s.futuro?'Receitas previstas':'Receitas',fmtR0(s.rec),F.rr,s.rec,'up','recebido'),
-    mini('ds',s.futuro?'Despesas previstas':'Despesas',fmtR0(s.des),F.dr,s.des,'down','pago')));
+    mini('rc',s.futuro?'Receitas previstas':'Receitas',fmtR0(s.rec),F.rr,s.rec,'up','recebido',varTxt(s.rec,prev&&prev.rec,false)),
+    mini('ds',s.futuro?'Despesas previstas':'Despesas',fmtR0(s.des),F.dr,s.des,'down','pago',varTxt(s.des,prev&&prev.des,true))));
   /* 3. verba disponível */
   var vbI=verbaInfo(ym),cv=card2('vz','Verba disponível',chev(),'carteira');
   if(!vbI){
