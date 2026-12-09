@@ -1882,6 +1882,19 @@ details.rq .nota-p{margin:6px 0 0}
 .wl-b .dchip{background:rgba(255,255,255,.2)!important;color:#fff!important;font-size:12px;padding:3px 9px}
 .wl-d{margin:2px 2px 14px;display:grid;gap:2px}
 .wl-d[hidden]{display:none}
+/* carteira unificada (pagamento + faturas) */
+.wl-st{margin-left:auto;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.2);color:#fff;letter-spacing:.01em}
+.wl-st.ok{background:rgba(255,255,255,.92);color:#1d2329}
+.wl-d{padding:4px 4px 6px}
+.wl-h{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#5B6770;margin:8px 0 6px}
+.wl-d .d-fb{margin-bottom:6px}
+.wl-sum{background:#F4F7F6;border-radius:16px;padding:12px 14px;margin:0 0 14px;display:grid;gap:8px}
+.wl-sh{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;color:#5B6770}.wl-sh b{font-size:17px;color:#1d2329;font-variant-numeric:tabular-nums}
+.wl-fb{height:10px!important}
+.wl-lg2{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:#3B4750}.wl-lg2 span{display:inline-flex;align-items:center;gap:5px}.wl-lg2 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.wl-nt{text-align:center;margin-top:4px}
+:root[data-theme="dark"] .wl-sum{background:var(--bg)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wl-sum{background:var(--bg)}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -4875,7 +4888,7 @@ function chipVar(a,b,minAbs,rotMes){
   var p=Math.round((a/b-1)*100);if(p===0)return null;
   return h('span',{class:'dchip '+(p>0?'up':'dn'),title:'contra '+(rotMes||'o mês anterior'),text:(p>0?'▲ +':'▼ ')+p+'%'});
 }
-function lerDet(){try{var v=localStorage.getItem('despesas_det');if(v==='pag'||v==='fat'||v==='parc')return v}catch(e){}return 'grupos'}
+function lerDet(){try{var v=localStorage.getItem('despesas_det');if(v==='fat')return 'pag';if(v==='pag'||v==='parc')return v}catch(e){}return 'grupos'}
 function irParaLancPag(pag,ym){
   cx.sit='todas';cx.cat='';cx.pag=pag||'';cx.tipo='';cx.busca='';cx.exc=false;cx.open=null;cx.painel=true;
   setPer({modo:'mes',ym:ym});aba('contas');
@@ -4933,6 +4946,73 @@ function blocoPagamento(ym,prevYm){
   cont.append(lc);return cont;
 }
 function nomeCartaoD(k){return nomeCartao(k)}
+/* valor de cada forma de pagamento no mês: cartão de crédito vale a fatura (o que vai ser pago); à vista, a soma dos lançamentos */
+function valoresPag(ym){
+  var D=dadosPag(ym),F={};dadosFaturas(ym).forEach(function(x){F[x.pag]=x});
+  var ks=Object.keys(D.por);Object.keys(F).forEach(function(k){if(!D.por[k])ks.push(k)});
+  var v={};ks.forEach(function(k){v[k]=pagCredito(k)&&F[k]?F[k].total:(D.por[k]?D.por[k].tot:0)});
+  return{D:D,F:F,v:v,ks:ks};
+}
+/* média dos 3 meses anteriores já carregados (null se nenhum) */
+function media3(ym,fn){var s=0,n=0;for(var i=1;i<=3;i++){var m=somaMes(ym,-i);if(W.docs[m]===undefined)continue;s+=fn(m)||0;n++}return n?s/n:null}
+function blocoCarteira(ym,VP){
+  var D=VP.D,F=VP.F,V=VP.v,ks=VP.ks.filter(function(k){return V[k]>0}).sort(function(a,b){return V[b]-V[a]});
+  var tot=ks.reduce(function(a,k){return a+V[k]},0),cred=ks.filter(pagCredito),vista=ks.filter(function(k){return !pagCredito(k)});
+  var cor={};ks.forEach(function(k,i){cor[k]=CORES_G[i%CORES_G.length]});
+  var cache={};function vm(m){return cache[m]||(cache[m]=valoresPag(m))}
+  /* cores da composição das faturas: parcelamentos roxo, variáveis verde-água, demais na paleta */
+  var corB={parcelada:'#8b6fe0',variavel:'#1fb5a3'},PAL=['#2f6fdc','#e1618b','#5aa55a','#f0922b','#8a97a3','#c9a227'],pi=0,agg={},ord=[],nd=0;
+  cred.forEach(function(k){var x=F[k];if(!x)return;x.bk.forEach(function(b){if(!agg[b.k]){agg[b.k]={k:b.k,n:b.n,v:0};ord.push(agg[b.k])}agg[b.k].v+=b.v});nd+=Math.max(0,x.nd)});
+  ord.sort(function(a,b){return b.v-a.v}).forEach(function(b){if(!corB[b.k])corB[b.k]=PAL[pi++%PAL.length]});
+  function cartaoW(k){
+    var o=D.por[k]||{tot:0,its:[]},x=pagCredito(k)?F[k]:null,mk=k==='sem_pagamento'?null:marcaPag(k),nome=k==='sem_pagamento'?'Sem pagamento':nomeCartaoD(k);
+    var est=WALLET[mk]||null,bg=est?est.bg:'linear-gradient(135deg,'+cor[k]+','+escurece(cor[k])+')';
+    var lg=null;if(mk&&LOGOS[mk]){var L=LOGOS[mk];lg=h('span',{class:'wl-lg'+(est&&est.lw?' lw':'')});if(L.m){var i=h('i');i.style.webkitMask=i.style.mask='url('+L.u+') left center/contain no-repeat';lg.append(i)}else lg.append(h('img',{src:L.u,alt:''}))}
+    var med=media3(ym,function(m){return vm(m).v[k]||0}),ch=med?chipVar(V[k],med,10000,'a média de 3 meses ('+fmtR0(med)+')'):null;
+    var pc=tot>0?Math.round(V[k]/tot*100):0;
+    var stt=x?(x.lanc?'fatura lançada':x.paga?'paga':x.aberta?'em aberto':'estimada'):null;
+    var c=h('div',{class:'wl-c',role:'button',tabindex:'0','aria-expanded':'false',style:'background:'+bg},
+      h('span',{class:'wl-t'},lg,h('span',{class:'wl-n',text:nome}),h('b',{class:'wl-v',text:fmtR(V[k])})),
+      h('span',{class:'wl-m'},h('span',{class:'wl-chip'}),h('span',{class:'wl-nfc'},ico('nfc')),stt?h('span',{class:'wl-st'+(x.fech?' ok':''),text:stt}):null),
+      h('span',{class:'wl-b'},h('span',{class:'wl-p'},h('b',{text:pc+'%'}),' do mês'),ch));
+    /* aberto: composição da fatura (crédito) e os lançamentos */
+    var det=h('div',{class:'wl-d',hidden:true});
+    if(x&&x.total>0){
+      var bar=h('div',{class:'d-fb'});x.bk.forEach(function(b){bar.append(h('i',{style:'width:'+(b.v/x.total*100)+'%;background:'+corB[b.k]}))});
+      if(x.nd>0)bar.append(h('i',{class:'d-nd',style:'width:'+(x.nd/x.total*100)+'%'}));
+      det.append(h('div',{class:'wl-h',text:'Do que é feita a fatura'}),bar);
+      var ls=x.bk.map(function(b){return{n:b.n,v:b.v,c:corB[b.k],b:false}});if(x.nd>0)ls.push({n:'Não detalhado',v:x.nd,c:'#f2b84b',b:true});
+      ls.sort(function(a,b){return b.v-a.v}).forEach(function(p){det.append(h('div',{class:'d-fl'},h('i',{class:'dot',style:'background:'+p.c}),p.b?h('b',{text:p.n}):h('span',{text:p.n}),h('b',{text:brl(p.v)}),h('span',{class:'p',text:Math.round(p.v/x.total*100)+'%'})))});
+      if(x.nd>0)det.append(h('div',{class:'d-al'},h('span',{text:fmtR(x.nd)+' da fatura não têm lançamento. Compras ainda não lançadas?'}),h('button',{type:'button',class:'link',text:'Ver lançamentos do cartão ›',onclick:function(){irParaLancPag(k,ym)}})));
+      if(x.nd<0)det.append(h('div',{class:'nota-s',text:'As compras lançadas passam da fatura em '+fmtR(-x.nd)+'. Confira o valor da fatura ou possíveis estornos.'}));
+      if(!x.lanc&&!x.paga)det.append(h('div',{class:'nota-s',text:'Ainda sem fatura lançada: o valor é a soma das compras do cartão.'}));
+    }
+    var its=o.its.filter(function(d){return !d.e_fatura}).sort(function(a,b){return Math.abs(D.calc.valor[b.id]||0)-Math.abs(D.calc.valor[a.id]||0)});
+    if(its.length){var ci=h('div',{class:'ci'});its.slice(0,10).forEach(function(d){ci.append(itemLista(d,D.calc))});
+      if(its.length>10)ci.append(h('button',{type:'button',class:'link',text:'Ver todos em Lançamentos ('+its.length+')',onclick:function(){irParaLancPag(k,ym)}}));
+      det.append(h('div',{class:'wl-h',text:x?'Compras':'Lançamentos'}),ci)}
+    c.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}});
+    c.addEventListener('click',function(){var ab=c.getAttribute('aria-expanded')!=='true';
+      c.parentNode.querySelectorAll('.wl-c').forEach(function(y){y.setAttribute('aria-expanded','false');y.classList.remove('ab')});c.parentNode.querySelectorAll('.wl-d').forEach(function(y){y.hidden=true});
+      if(ab){c.setAttribute('aria-expanded','true');c.classList.add('ab');det.hidden=false}});
+    return [c,det];
+  }
+  function pilha(rot,ks2,topo){var w=h('div',{class:'d-l wl'},h('div',{class:'d-h',text:rot}),topo||null),st=h('div',{class:'wl-s'});ks2.forEach(function(k){cartaoW(k).forEach(function(y){st.append(y)})});w.append(st);return w}
+  /* barra fina com o que há em todas as faturas do mês */
+  var topo=null,tf=ord.reduce(function(a,b){return a+b.v},0)+nd;
+  if(tf>0){
+    var sl=ord.map(function(b){return{n:b.n,v:b.v,c:corB[b.k]}});if(nd>0)sl.push({n:'Não detalhado',v:nd,c:'#f2b84b'});sl.sort(function(a,b){return b.v-a.v});
+    var br=h('div',{class:'d-fb wl-fb'});sl.forEach(function(x){br.append(h('i',{style:'width:'+(x.v/tf*100)+'%;background:'+x.c}))});
+    var lg2=h('div',{class:'wl-lg2'});sl.forEach(function(x){lg2.append(h('span',null,h('i',{class:'dot',style:'background:'+x.c}),x.n+' ',h('b',{text:Math.round(x.v/tf*100)+'%'})))});
+    topo=h('div',{class:'wl-sum'},h('div',{class:'wl-sh'},h('span',{text:'Faturas do mês'}),h('b',{text:fmtR(tf)})),br,lg2);
+  }
+  var lc=card2('d-card','',null);
+  if(vista.length)lc.append(pilha('À vista',vista));
+  if(cred.length)lc.append(pilha('Cartões de crédito · fatura do mês',cred,topo));
+  if(!ks.length)lc.append(h('p',{class:'vazio2',text:'Nenhuma despesa em '+mnome(ym)+'.'}));
+  lc.append(h('p',{class:'nota-s wl-nt',text:'Toque num cartão para abrir. Comparação com a média dos 3 meses anteriores.'}));
+  return lc;
+}
 /* cor de cada banco no cartão da carteira (lw = logo escuro que precisa ficar branco) */
 var WALLET={nubank:{bg:'linear-gradient(135deg,#9A1FE6,#6A06AE)'},c6:{bg:'linear-gradient(135deg,#3a3a3a 0%,#111 60%,#262626 100%)',lw:1},btg:{bg:'linear-gradient(135deg,#5B7E96,#3E5E74)',lw:1},
   pix:{bg:'linear-gradient(135deg,#3CC8B8,#16897D)'},mercadopago:{bg:'linear-gradient(135deg,#1DB0F0,#0078B8)'},porto:{bg:'linear-gradient(135deg,#17A9FF,#0566C2)',lw:1},
@@ -5022,13 +5102,13 @@ function desenhaDetalhes(){
   if(!s.tem||!A.ok){cont.append(h('p',{class:'vazio',text:'Carregando…'}));return}
   var vista=lerDet(),prevYm=somaMes(ym,-1),temPrev=W.docs[prevYm]!==undefined;
   var seg=h('div',{class:'d-seg',role:'group','aria-label':'Visão'});
-  [['grupos','Grupos'],['pag','Pagamento'],['fat','Faturas'],['parc','Parcelas']].forEach(function(o){
+  [['grupos','Grupos'],['pag','Pagamento'],['parc','Parcelas']].forEach(function(o){
     var b=h('button',{type:'button',text:o[1],'aria-pressed':String(vista===o[0])});
     b.addEventListener('click',function(){try{localStorage.setItem('despesas_det',o[0])}catch(e){}desenhaDetalhes()});seg.append(b);
   });
   /* resumo do mês no cartão verde: total gasto, comparação com o mês anterior e a divisão à vista / crédito */
-  var Dp=dadosPag(ym),kp=Object.keys(Dp.por),tP=kp.reduce(function(a,k){return a+Dp.por[k].tot},0),cP=kp.filter(pagCredito).reduce(function(a,k){return a+Dp.por[k].tot},0),vP=tP-cP;
-  var dAnt=temPrev?agregaMeses([prevYm]).des:0,pD=dAnt>0?Math.round((A.des/dAnt-1)*100):null,mAnt=mnome(prevYm).toLowerCase();
+  var VP=valoresPag(ym),cP=0,vP=0;VP.ks.forEach(function(k){if(pagCredito(k))cP+=VP.v[k];else vP+=VP.v[k]});var tP=cP+vP;
+  var dAnt=media3(ym,function(m){return agregaMeses([m]).des}),pD=dAnt>0?Math.round((A.des/dAnt-1)*100):null,mAnt='média de 3 meses';
   function pc(v){return tP>0?' · '+Math.round(v/tP*100)+'%':''}
   cont.append(h('section',{class:'hz cz dz'},
     h('div',{class:'hz-l'},h('span',{class:'hz-r',text:'Gastos do mês'}),h('b',{class:'hz-v',text:fmtR0(A.des),title:fmtR(A.des)}),
@@ -5038,7 +5118,7 @@ function desenhaDetalhes(){
       h('div',null,h('span',{class:'hz-r',text:'No crédito'+pc(cP)}),h('b',{text:fmtR0(cP),title:fmtR(cP)})))));
   seg.classList.add('cz-seg','dz-seg');cont.append(seg);
   if(vista==='grupos')cont.append(blocoGrupos(A,{titulo:'Gastos por grupo',rot:'no mês',ym:ym,prev:temPrev?agregaMeses([prevYm]):null,prevYm:prevYm}));
-  else if(vista==='pag')cont.append(blocoPagamento(ym,temPrev?prevYm:null));
+  else if(vista==='pag')cont.append(blocoCarteira(ym,VP));
   else if(vista==='parc'){if(!pcx.root)montaParcelas();cont.append(pcx.root);pcxCfgNaTela();pcxCarrega();atualizaParcelas()}
   else cont.append(blocoFaturas(ym));
 }
