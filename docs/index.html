@@ -1929,6 +1929,15 @@ details.rq .nota-p{margin:6px 0 0}
 .wl-mais{display:block;margin:6px 0 2px;padding:0;font-size:13px}
 :root[data-theme="dark"] .wl-d{background:var(--bg)}:root[data-theme="dark"] .wl-r,:root[data-theme="dark"] .wl-i{color:var(--fg)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wl-d{background:var(--bg)}:root:not([data-theme="light"]) .wl-r,:root:not([data-theme="light"]) .wl-i{color:var(--fg)}}
+/* carteira única + faturas do mês em cartão próprio */
+.wl-sep{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#5B6770;margin:4px 2px 10px}
+.wl-sep:not(:first-child){margin-top:10px}
+.wl-c:has(+ .wl-d + .wl-sep){margin-bottom:12px}
+.wl-cart .hd{flex-wrap:wrap;gap:4px 12px}
+.wl-tt{font-size:12.5px;color:#5B6770}.wl-tt b{color:#1d2329;font-variant-numeric:tabular-nums}
+.wl-fx .wl-sum{background:none;padding:0;margin:0}
+.wl-fx .wl-sh{justify-content:flex-start;gap:10px;align-items:baseline}.wl-fx .wl-sh b{font-size:26px}
+@media (min-width:1100px){.wl-wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr)!important}.wl-wrap>.d-card:first-child{grid-column:auto!important}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5050,14 +5059,20 @@ function blocoCarteira(ym,VP){
       var ro=h('button',{type:'button',class:'wl-r','aria-expanded':'false'},h('i',{class:'dot',style:'background:#C5CDD2'}),h('span',{class:'n',text:'Outros '+rest.length+' tipos'}),h('b',{text:brl(vr)}),h('span',{class:'p',text:Math.round(vr/tf*100)+'%'}),h('span',{class:'cv'},ico('chev')));
       ro.addEventListener('click',function(){var a2=ro.getAttribute('aria-expanded')!=='true';ro.setAttribute('aria-expanded',String(a2));box.hidden=!a2});lg2.append(ro,box)}
     if(nds)lg2.append(rw({n:nds.n,v:nds.v},'nd'));
-    topo=h('div',{class:'wl-sum'},h('div',{class:'wl-sh'},h('span',{text:'Faturas do mês'}),h('b',{text:fmtR(tf)})),br,lg2);
+    var nC=cred.filter(function(k){return F[k]}).length;
+    topo=card2('d-card wl-fx','Faturas do mês',null,'carteira');
+    topo.append(h('div',{class:'wl-sum'},h('div',{class:'wl-sh'},h('b',{text:fmtR(tf)}),h('span',{text:nC+(nC===1?' cartão':' cartões')})),br,lg2));
   }
-  var lc=card2('d-card','',null);
-  if(vista.length)lc.append(pilha('À vista',vista));
-  if(cred.length)lc.append(pilha('Cartões de crédito · fatura do mês',cred,topo));
+  /* uma carteira só: à vista em cima, crédito embaixo, com um separador entre os dois */
+  var lc=card2('d-card wl-cart','Carteira',null,'bank');
+  var st=h('div',{class:'wl-s'});
+  if(vista.length){st.append(h('div',{class:'wl-sep',text:'À vista'}));vista.forEach(function(k){cartaoW(k).forEach(function(y){st.append(y)})})}
+  if(cred.length){st.append(h('div',{class:'wl-sep',text:'Crédito · fatura do mês'}));cred.forEach(function(k){cartaoW(k).forEach(function(y){st.append(y)})})}
+  lc.append(h('div',{class:'wl'},st));
   if(!ks.length)lc.append(h('p',{class:'vazio2',text:'Nenhuma despesa em '+mnome(ym)+'.'}));
   lc.append(h('p',{class:'nota-s wl-nt',text:'Toque num cartão para abrir. Comparação com a média dos 3 meses anteriores.'}));
-  return lc;
+  var wrap=h('div',{class:'d-wrap wl-wrap'});if(topo)wrap.append(topo);wrap.append(lc);
+  return wrap;
 }
 /* cor de cada banco no cartão da carteira (lw = logo escuro que precisa ficar branco) */
 var WALLET={nubank:{bg:'linear-gradient(135deg,#9A1FE6,#6A06AE)'},c6:{bg:'linear-gradient(135deg,#3a3a3a 0%,#111 60%,#262626 100%)',lw:1},btg:{bg:'linear-gradient(135deg,#5B7E96,#3E5E74)',lw:1},
