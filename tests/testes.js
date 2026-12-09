@@ -394,6 +394,16 @@ async function editaPrevisto(pg,desc,valor){
     await t.fecha();
   });
 
+  await caso('18. Menu de baixo no app instalado: não sobe 62 px (ajuste do claude.ai não vale no PWA)',async()=>{
+    const t=await abre(o);
+    /* simula o iPhone: tela 50 px maior que a janela, como no app instalado */
+    await t.ctx.addInitScript(()=>{Object.defineProperty(screen,'height',{configurable:true,get:()=>window.innerHeight+50})});
+    await t.pg.reload();await t.pg.waitForFunction(()=>window.CDSync&&CDSync.estado().fase==='ok');await t.pg.waitForTimeout(700);
+    const r=await t.pg.evaluate(()=>{const n=document.querySelector('.nav').getBoundingClientRect();return{lift:getComputedStyle(document.documentElement).getPropertyValue('--nav-lift').trim(),base:Math.round(n.bottom),H:innerHeight}});
+    assert.strictEqual(r.lift,'0px',JSON.stringify(r));assert.strictEqual(r.base,r.H,'menu colado na borda: '+JSON.stringify(r));
+    await t.fecha();
+  });
+
   await caso('17. Face ID: ativar, travar ao abrir depois do tempo, não destravar sem verificação, destravar com verificação',async()=>{
     const t=await abre(o);
     const cdp=await t.ctx.newCDPSession(t.pg);await cdp.send('WebAuthn.enable');
