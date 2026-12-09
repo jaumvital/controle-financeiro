@@ -112,7 +112,7 @@ async function editaPrevisto(pg,desc,valor){
     await t.pg.evaluate(()=>{window.__fases=[];CDSync.onEstado(e=>__fases.push(e.fase))});
     t.pl.falhas.push({op:'append',tipo:'perde-resposta'});
     await novoLancamento(t.pg,'50,00','Resposta perdida');
-    await t.pg.waitForFunction(()=>__fases.includes('offline'),null,{timeout:15000}).catch(async e=>{console.log('fases',await t.pg.evaluate(()=>__fases.join(',')),JSON.stringify(t.pl.log.slice(-8)),await t.pg.evaluate(()=>JSON.stringify(CDSync._fila())));throw e});
+    await t.pg.waitForFunction(()=>__fases.includes('offline'),null,{timeout:15000}).catch(async e=>{console.log('form',await t.pg.evaluate(()=>JSON.stringify({aberto:document.getElementById('dlg-novo').open,erro:document.getElementById('n-erro').hidden?null:document.getElementById('n-erro').textContent,cache:Object.keys(CDSync._cache()).length}))),console.log('fases',await t.pg.evaluate(()=>__fases.join(',')),JSON.stringify(t.pl.log.slice(-8)),await t.pg.evaluate(()=>JSON.stringify(CDSync._fila())));throw e});
     assert.strictEqual(lanc(t.pl,'Resposta perdida').length,1,'a planilha já gravou');
     await t.pg.evaluate(()=>CDSync.agora(true));await esperaFila(t.pg);
     assert.strictEqual(lanc(t.pl,'Resposta perdida').length,1,'continua 1 linha (não duplicou)');
