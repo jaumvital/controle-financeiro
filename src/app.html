@@ -1724,7 +1724,7 @@ document.addEventListener('input',function(e){var el=e.target;if(!ehValor(el)||e
   el.value=d===''?(/\d/.test(el.value)?'0,00':''):brl(parseInt(d,10));
   try{el.setSelectionRange(el.value.length,el.value.length)}catch(x){}
 });
-document.addEventListener('focusin',function(e){var el=e.target;if(!ehValor(el))return;setTimeout(function(){try{el.select()}catch(x){}},30)});
+document.addEventListener('focusin',function(e){var el=e.target;if(!ehValor(el))return;setTimeout(function(){if(document.activeElement!==el)return;try{el.select()}catch(x){}},30)});
 /* desempenho: os resultados por mês ficam guardados enquanto a lista de lançamentos daquele mês for a mesma
    (cada atualização do banco cria uma lista nova, então nada fica desatualizado). CALCV muda quando as formas
    de pagamento mudam, porque o cálculo da fatura depende de qual pagamento é crédito. Os resultados são só lidos. */

@@ -407,6 +407,18 @@ async function editaPrevisto(pg,desc,valor){
     await t.fecha();
   });
 
+  await caso('19. Campo de valor não puxa o foco de volta ao trocar de campo logo em seguida',async()=>{
+    const t=await abre(o);let roubos=0;
+    for(let i=0;i<10;i++){
+      await t.pg.click('#fab');
+      const r=await t.pg.evaluate(()=>new Promise(ok=>{document.getElementById('n-valor').focus();document.getElementById('n-desc').focus();setTimeout(()=>ok(document.activeElement.id),80)}));
+      if(r!=='n-desc')roubos++;
+      await t.pg.evaluate(()=>document.getElementById('dlg-novo').close());
+    }
+    assert.strictEqual(roubos,0,'o foco voltou para o valor em '+roubos+' de 10');
+    await t.fecha();
+  });
+
   await caso('17. Face ID: ativar, travar ao abrir depois do tempo, não destravar sem verificação, destravar com verificação',async()=>{
     const t=await abre(o);
     const cdp=await t.ctx.newCDPSession(t.pg);await cdp.send('WebAuthn.enable');
