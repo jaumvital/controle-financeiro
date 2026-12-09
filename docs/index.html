@@ -1049,7 +1049,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   </section>
 
   <section id="v-contas" aria-label="Contas" hidden>
-    <div class="tit"><h1>Contas</h1><div class="tit-r"><div class="bar periodo" data-periodo="mes"></div><button type="button" id="bt-recorr" class="hd-btn" aria-label="Recorrências" title="Recorrências"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Recorrências</span></button><span data-sino></span></div></div>
+    <div class="tit tc tcp"><div class="tc-m"><svg class="folha logo-q" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="6" fill="#0B4F45"/><rect x="9" y="24" width="6" height="11" rx="1.5" fill="#3fc79a"/><rect x="19" y="18" width="6" height="17" rx="1.5" fill="#16A36A"/><rect x="29" y="11" width="6" height="24" rx="1.5" fill="#E9A23B"/></svg><div><h1>Contas</h1><p class="tc-s">O que vence no mês</p></div></div><div class="tit-r"><button type="button" id="bt-recorr" class="hd-btn" aria-label="Recorrências" title="Recorrências"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Recorrências</span></button><span data-sino></span><div class="bar periodo" data-periodo="mes"></div></div></div>
     <div id="contas" style="display:grid;gap:14px;margin-top:14px"></div>
   </section>
 
@@ -1734,6 +1734,48 @@ details.rq .nota-p{margin:6px 0 0}
 .ev-qg b{font-size:15px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.ev-qg b.neg{color:var(--bad)}
 @media (min-width:900px){.ev-qg{grid-template-columns:repeat(4,1fr)}}
 .ev-n{margin:8px 2px 0;font-size:12px;color:var(--muted)}
+/* ===== aba Contas no visual novo ===== */
+.tit.tcp h1{text-transform:none!important;font-size:24px!important;letter-spacing:-.01em!important}
+@media (max-width:899px){
+  .tit.tcp{grid-template-columns:minmax(0,1fr) auto auto!important;grid-template-areas:"m r s" "p p"!important;grid-template-areas:"m r s" "p p p"!important;column-gap:6px!important}
+  .tit.tcp .tit-r>.hd-btn{grid-area:r!important;justify-self:end!important}
+}
+.tit.tc .hd-btn{background:#fff!important;color:#1d2329!important;box-shadow:0 1px 2px rgba(16,40,30,.06),0 6px 16px -10px rgba(16,40,30,.3)!important}
+@media (max-width:440px){.tit.tc .hd-btn{width:40px;height:40px}}
+.dash>.cz,#contas>.cz{grid-column:1/-1}
+.hz.cz{align-items:stretch}
+.cz-b{height:8px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden;margin:8px 0 6px;max-width:260px}
+.cz-b i{display:block;height:100%;border-radius:999px;background:#5FE0A6}
+.cz-d{display:grid!important;align-content:center;gap:14px}
+.cz-d>div{display:grid;gap:2px}
+.cz-d b.neg{color:#FFB4A8}
+/* situação: grupo único com o ativo em verde escuro; filtros ao lado */
+.cz-ch{flex-wrap:nowrap!important;gap:10px!important}
+.cz-seg{flex:1;display:flex;background:#fff;border-radius:999px;padding:4px;box-shadow:0 1px 2px rgba(16,40,30,.06),0 6px 18px -10px rgba(16,40,30,.25);max-width:420px}
+.cz-seg .c-chip{flex:1;box-shadow:none!important;background:none;padding:9px 6px;font-size:14px;color:#3B4750}
+.cz-seg .c-chip.on{background:var(--vd)!important;color:#fff!important;border-color:var(--vd)!important}
+.cz-ch .c-fi{display:inline-flex;align-items:center;gap:6px;padding:11px 14px;font-size:14px;color:#3B4750;background:#fff}
+.cz-ch .c-fi svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linejoin:round}
+.cz-ch .c-fi b{min-width:18px;height:18px;border-radius:999px;background:var(--vd);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 5px}
+.cz-ch .c-fi.on2{color:var(--vd)}
+/* lista: um cartão por dia */
+.c-card.cz-lista{background:none!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
+.cz-lista .c-lista{display:grid;gap:12px}
+.cz-dia{background:#fff;border-radius:20px;padding:2px 16px 6px;box-shadow:var(--sh2)}
+.cz-dia .c-day{margin:12px 0 4px;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase}
+.cz-dia.hoje{box-shadow:inset 0 0 0 2px var(--vd),var(--sh2)}
+.cz-dia.hoje .c-day span:first-child{color:var(--vd)}
+.cz-dia .c-it{grid-template-columns:28px 40px minmax(0,1fr)!important;gap:2px 12px!important;padding:11px 0!important;align-items:center!important}
+.cz-dia .c-it .lgp.big{width:40px;height:40px;border-radius:12px;padding:6px}
+.cic.cz-ic{width:40px;height:40px;border-radius:12px}.cic.cz-ic svg{width:21px;height:21px}
+.cz-dia .c-ck{width:26px;height:26px}
+.cz-dia .c-nm{font-size:15.5px;font-weight:600}
+.cz-dia .c-vl{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.cz-dia .c-vl.rc{color:var(--rc)}
+.cz-dia .c-sb{font-size:13px}
+.cz-dia .c-acts,.cz-dia .c-comp{grid-column:1/-1}
+:root[data-theme="dark"] .cz-dia,:root[data-theme="dark"] .cz-seg,:root[data-theme="dark"] .cz-ch .c-fi{background:var(--surface)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cz-dia,:root:not([data-theme="light"]) .cz-seg,:root:not([data-theme="light"]) .cz-ch .c-fi{background:var(--surface)}}
 :root[data-theme="dark"] .ev-q{background:var(--bg)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ev-q{background:var(--bg)}}
 .tit.tc .logo-q{width:46px;height:46px}
@@ -2867,7 +2909,8 @@ var ICONES={
   down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
   chev:'<path d="M9 6l6 6-6 6"/>',
   calm:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14h.01M12 14h.01M8.5 17h.01"/>',
-  barras:'<path d="M6 20v-6M12 20V9M18 20V4"/>'};
+  barras:'<path d="M6 20v-6M12 20V9M18 20V4"/>',
+  funil:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>'};
 function ico(nome){var s=document.createElement('span');s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONES[nome]+'</svg>';return s.firstChild}
 function stat(ic,rot,val){return h('div',{class:'st'},h('span',{class:'ic'},ico(ic)),h('span',{text:rot}),h('b',{text:val}))}
 function ondas(){
@@ -3769,7 +3812,7 @@ function rowConta(o){
   var nm=h('span',{class:'c-nm'},o.nome);(o.tags||[]).forEach(function(t){nm.append(h('span',{class:'c-tag '+(t[1]||''),text:t[0]}))});
   var main=h('div',{class:'c-main'},h('div',{class:'c-l1'},nm,h('span',{class:'c-vl'+(o.rec?' rc':''),text:(o.rec?'+ ':'')+brl(o.valor)})),h('div',{class:'c-sb',text:o.sub}));
   main.addEventListener('click',function(){cx.open=open?null:o.id;cx.conf=null;desenhaContas()});
-  li.append(cb,(o.pag?logoPag(o.pag,'big'):null)||(o.rec?iconeReceita():h('span',{class:'lgp big ph','aria-hidden':'true'})),main);
+  li.append(cb,(o.pag?logoPag(o.pag,'big'):null)||(o.rec?iconeReceita():o.grp?iconeGrupo(o.grp,'cz-ic'):h('span',{class:'lgp big ph','aria-hidden':'true'})),main);
   if(open){
     var acts=h('div',{class:'c-acts'});o.acts.forEach(function(a){acts.append(a)});li.append(acts);
     if(o.extra)li.append(o.extra);
@@ -3797,7 +3840,7 @@ function rowDeItem(it,hoje){
   var sub=d?((rec?'Receita':nomeCat(d.categoria))+(d.pagamento?' · '+nomePag(d.pagamento):'')):('Soma das compras · '+nomePag(it.pag));
   /* fatura: o nome já diz o cartão; as etiquetas "Fatura" e "em aberto" saem da linha do nome e a situação vai para o subtítulo */
   if(fatura){tags=tags.filter(function(t){return t[0]!=='Fatura'&&t[0]!=='em aberto'});sub='Fatura '+(it.pago?'paga':it.virtual?'estimada pela soma das compras':(d&&d.realizado_c!=null?'em aberto':'prevista'))}
-  var o={pag:d?d.pagamento:it.pag,id:d?d.id:'v_'+it.pag,nome:d?d.descricao:'Fatura '+nomeCartao(it.pag),tags:tags,valor:it.w,rec:rec,pago:it.pago,sub:sub,noCheck:d?(it.virtual||it.parcela):!!it.pago,
+  var o={grp:d?d.enquadramento:null,pag:d?d.pagamento:it.pag,id:d?d.id:'v_'+it.pag,nome:d?d.descricao:'Fatura '+nomeCartao(it.pag),tags:tags,valor:it.w,rec:rec,pago:it.pago,sub:sub,noCheck:d?(it.virtual||it.parcela):!!it.pago,
     onCheck:function(){if(!d)abrirPagarFatura(it);else if(it.pago)abrirDesfaz(d);else abrirPagar(d,it)}};
   function lancaFat(){abrirNovo({desc:'Fatura '+nomePag(it.pag),pag:it.pag,data:it.data,cat:'credito_sem_detalhe',prev:true,sem:true})}
   if(!d&&!it.pago)o.aria='Lançar a fatura de '+nomePag(it.pag);
@@ -3822,7 +3865,7 @@ function rowDeDoc(d,calc){
   if(d.excluido_em)tags.push([d.movido_para?'Movido':'Excluído','atr']);
   if(d.e_fatura)tags.push(['Fatura','']);
   if(d.tipo==='parcelada'&&d.parcela_n)tags.push([d.parcela_n+'/'+d.parcela_total,'']);
-  var o={pag:d.pagamento,id:d.id,nome:d.descricao||'',tags:tags,valor:calc.valor[d.id]!==undefined?calc.valor[d.id]:(pago?d.realizado_c:(d.previsto_c||0)),rec:rec,pago:pago,exc:!!d.excluido_em,
+  var o={grp:d.enquadramento,pag:d.pagamento,id:d.id,nome:d.descricao||'',tags:tags,valor:calc.valor[d.id]!==undefined?calc.valor[d.id]:(pago?d.realizado_c:(d.previsto_c||0)),rec:rec,pago:pago,exc:!!d.excluido_em,
     sub:(rec?'Receita':nomeCat(d.categoria))+(d.pagamento?' · '+nomePag(d.pagamento):''),noCheck:!!d.excluido_em,
     onCheck:function(){if(pago)abrirDesfaz(d);else abrirPagar(d,null)}};
   o.acts=acoesDoc(d,null);
@@ -3841,14 +3884,23 @@ function desenhaContas(){
   if(fal.n>0)box.append(h('div',{class:'msg'},h('span',{text:fal.n+(fal.n===1?' recorrência':' recorrências')+' de '+rotuloMes(fal.m)+' ainda não gerada'+(fal.n===1?'':'s')+'.'}),h('button',{type:'button',class:'primary',text:'Gerar recorrências',onclick:abrirGerar})));
   
   function cel(rot,v,neg){return h('div',null,h('small',{text:rot}),h('b',{class:neg?'neg':'',text:v}))}
-  box.append(h('div',{class:'c-sum'},cel('A pagar',brl(aPagar)),cel('A receber',brl(aReceber)),cel('Já pago',brl(pago)),cel('Sobra prevista',brl(fim),fim<0)));
+  /* resumo no cartão verde: o que falta pagar em destaque, a barra do que já foi pago e, ao lado, a receber e a sobra prevista */
+  var totD=aPagar+pago,pp=totD>0?Math.round(pago/totD*100):0;
+  box.append(h('section',{class:'hz cz'},
+    h('div',{class:'hz-l'},h('span',{class:'hz-r',text:'A pagar'}),h('b',{class:'hz-v',text:fmtR0(aPagar),title:fmtR(aPagar)}),
+      h('div',{class:'cz-b',role:'img','aria-label':pp+'% das despesas do mês já pagas'},h('i',{style:'width:'+pp+'%'})),
+      h('span',{class:'hz-c',text:'Já pago '+fmtR(pago)+' · '+pp+'%'})),
+    h('div',{class:'hz-d cz-d'},
+      h('div',null,h('span',{class:'hz-r',text:'A receber'}),h('b',{text:fmtR0(aReceber),title:fmtR(aReceber)})),
+      h('div',null,h('span',{class:'hz-r',text:'Sobra prevista'}),h('b',{class:fim<0?'neg':'',text:fmtS0(fim),title:fmtS(fim)})))));
   /* chips e filtros */
-  var chips=h('div',{class:'c-chips'}),nAt=cxAtivos();
+  var chips=h('div',{class:'c-chips cz-ch'}),seg=h('div',{class:'cz-seg',role:'group','aria-label':'Situação'}),nAt=cxAtivos();
   [['abertas','A pagar'],['pagas','Pagas'],['todas','Todas']].forEach(function(o){
     var b=h('button',{type:'button',class:'c-chip'+(cx.sit===o[0]?' on':''),text:o[1],'aria-pressed':String(cx.sit===o[0])});
-    b.addEventListener('click',function(){cx.sit=o[0];cx.open=null;desenhaContas()});chips.append(b);
+    b.addEventListener('click',function(){cx.sit=o[0];cx.open=null;desenhaContas()});seg.append(b);
   });
-  var fb=h('button',{type:'button',class:'c-chip c-fi'+(nAt?' on2':''),text:'Filtros'+(nAt?' · '+nAt:'')});fb.addEventListener('click',function(){cx.painel=!cx.painel;desenhaContas()});chips.append(fb);
+  chips.append(seg);
+  var fb=h('button',{type:'button',class:'c-chip c-fi'+(nAt?' on2':''),'aria-label':'Filtros'+(nAt?', '+nAt+' ativo(s)':'')},ico('funil'),h('span',{text:'Filtros'}),nAt?h('b',{text:String(nAt)}):null);fb.addEventListener('click',function(){cx.painel=!cx.painel;desenhaContas()});chips.append(fb);
   box.append(chips);
   {
     var p=h('div',{class:'c-painel'+(cx.painel?' aberto':'')});
@@ -3885,7 +3937,7 @@ function desenhaContas(){
     var escondidos=todosDocs.filter(function(d){return passa(d,true)}).length-n;
     if(escondidos>0&&cx.sit!=='todas')aviso2=h('div',{class:'c-aviso'},h('span',{text:escondidos+(escondidos===1?' item escondido':' itens escondidos')+' pelo filtro "'+(cx.sit==='abertas'?'A pagar':'Pagas')+'".'}),h('button',{type:'button',class:'link',text:'Mostrar todos ›',onclick:function(){cx.sit='todas';desenhaContas()}}));
   }
-  ordem.sort().forEach(function(dt){var g=grupos[dt];lista.append(h('div',{class:'c-day'},h('span',{text:diaCab(dt)}),h('span',{text:g.t?fmtR(g.t):''})));g.l.forEach(function(r){lista.append(r)})});
+  ordem.sort().forEach(function(dt){var g=grupos[dt],dc=h('div',{class:'cz-dia'+(dt<hoje?' passou':dt===hoje?' hoje':'')});dc.append(h('div',{class:'c-day'},h('span',{text:dt===hoje?'Hoje · '+diaCab(dt):diaCab(dt)}),h('span',{text:g.t?fmtR(g.t):''})));g.l.forEach(function(r){dc.append(r)});lista.append(dc)});
   if(!n){
     var vazio=h('div',{class:'c-vazio'});
     if(!its.length)vazio.append(h('b',{text:'Nenhuma conta em '+mnome(m)}),h('span',{text:'Use + para lançar ou "Gerar recorrências".'}));
@@ -3895,7 +3947,7 @@ function desenhaContas(){
     lista.append(vazio);
   }
   if(aviso2)box.append(aviso2);
-  box.append(h('div',{class:'c-card'},lista));
+  box.append(h('div',{class:'c-card cz-lista'},lista));
 }
 
 /* ===== Recorrências: lista, edição com alcance e prorrogação ===== */
