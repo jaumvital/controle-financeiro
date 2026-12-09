@@ -1945,6 +1945,13 @@ details.rq .nota-p{margin:6px 0 0}
 .wl-fnd{margin-top:8px}
 :root[data-theme="dark"] .wl-fsg{background:var(--bg)}:root[data-theme="dark"] .wl-fsg button[aria-pressed="true"]{background:var(--surface)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wl-fsg{background:var(--bg)}:root:not([data-theme="light"]) .wl-fsg button[aria-pressed="true"]{background:var(--surface)}}
+/* Faturas do mês, por tipo: rosca centrada e lista que abre as compras */
+.wl-tpg{display:flex;justify-content:center;margin:0 0 6px}
+.wl-tpg .rosca2{width:168px;height:168px}
+.wl-tp .wl-r:first-child{border-top:0}
+.wl-tp .wl-r.nd .dot{background:repeating-linear-gradient(135deg,#F2B84B 0 3px,#F8D99A 3px 6px)}
+.wl-tp .wl-ndt{font-size:12px;color:#A26A00;white-space:nowrap}
+.wl-tp .wl-il{padding:0 0 6px 18px}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5071,10 +5078,30 @@ function blocoCarteira(ym,VP){
     var modo=(function(){try{return localStorage.getItem('despesas_fatv')==='tipo'?'tipo':'cartao'}catch(e){return 'cartao'}})();
     var corpo=h('div',{class:'wl-fxc'}),sg=h('div',{class:'wl-fsg',role:'group','aria-label':'Ver faturas por'});
     function porCartao(){return cred.filter(function(k){return V[k]>0}).map(function(k){var mk=marcaPag(k);return{v:V[k],c:BRAND_C[mk]||cor[k],n:nomeCartaoD(k),k:k}})}
-    function porTipo(){return sl.map(function(x){return{v:x.v,c:x.n==='Não detalhado'?'#F2B84B':x.c,n:x.n,k:x.n}})}
+    /* por tipo de gasto: a categoria de cada compra (parcelas incluídas na categoria delas); 5 maiores, o resto em Outros; não detalhado à parte */
+    var PALC=['#1FB5A3','#3986C9','#8B6FE0','#E9A23B','#E1618B'],ndN=0;
+    function porTipo(){
+      var mp={};cred.forEach(function(k){var x=F[k];if(!x)return;if(x.nd>0)ndN++;x.bk.forEach(function(b){b.its.forEach(function(e){var c=e.d.categoria||'sem',o=mp[c]||(mp[c]={n:nomeCat(c)||'Sem categoria',v:0,its:[]});o.v+=e.v;o.its.push({d:e.d,v:e.v,k:k})})})});
+      var arr=Object.keys(mp).map(function(c){return mp[c]}).filter(function(o){return o.v>0}).sort(function(a,b){return b.v-a.v});
+      var top=arr.slice(0,5).map(function(o,i){return{v:o.v,c:PALC[i],n:o.n,k:o.n,its:o.its}});
+      if(arr.length>5){var r=arr.slice(5),vr=r.reduce(function(a,o){return a+o.v},0),ii=[];r.forEach(function(o){ii=ii.concat(o.its)});top.push({v:vr,c:'#AEB8BE',n:'Outras '+r.length+' categorias',k:'outros',its:ii})}
+      if(nd>0)top.push({v:nd,c:'#F2B84B',n:'Não detalhado',k:'nd',its:null});
+      return top;
+    }
+    function listaTipo(it,tt){
+      var l=h('div',{class:'wl-lg2 wl-tp'});
+      it.forEach(function(x){
+        if(!x.its){l.append(h('div',{class:'wl-r nd'},h('i',{class:'dot'}),h('span',{class:'n'},'Não detalhado',h('small',{class:'wl-ndt',text:'sem lançamento em '+ndN+(ndN===1?' cartão':' cartões')})),h('b',{text:brl(x.v)}),h('span',{class:'p',text:Math.round(x.v/tt*100)+'%'}),h('span',{class:'cv'})));return}
+        var box=h('div',{class:'wl-il',hidden:true});x.its.slice().sort(function(a,b){return b.v-a.v}).forEach(function(e){box.append(h('div',{class:'wl-i'+(e.d.realizado_c==null?' ab':'')},h('span',{class:'dt',text:dataBr(e.d.data).slice(0,5)}),h('span',{class:'ds',text:e.d.descricao+' · '+nomeCartaoD(e.k)}),h('b',{text:brl(e.v)})))});
+        var r=h('button',{type:'button',class:'wl-r','aria-expanded':'false'},h('i',{class:'dot',style:'background:'+x.c}),h('span',{class:'n',text:x.n}),h('b',{text:brl(x.v)}),h('span',{class:'p',text:Math.round(x.v/tt*100)+'%'}),h('span',{class:'cv'},ico('chev')));
+        r.addEventListener('click',function(){var a=r.getAttribute('aria-expanded')!=='true';r.setAttribute('aria-expanded',String(a));box.hidden=!a});
+        l.append(r,box);
+      });
+      return l;
+    }
     function desenha(){corpo.textContent='';var it=modo==='tipo'?porTipo():porCartao(),tt=it.reduce(function(a,x){return a+x.v},0);
-      corpo.append(roscaG(it,fmtR(tt),modo==='tipo'?'por tipo':'em '+it.length+(it.length===1?' cartão':' cartões')));
-      if(modo==='tipo'&&nd>0)corpo.append(h('p',{class:'nota-s wl-fnd',text:fmtR(nd)+' das faturas não têm lançamento (não detalhado).'}));
+      if(modo==='tipo'){corpo.append(h('div',{class:'wl-tpg'},roscaG(it,fmtR(tt),'nas faturas',{semLeg:true})),listaTipo(it,tt))}
+      else corpo.append(roscaG(it,fmtR(tt),'em '+it.length+(it.length===1?' cartão':' cartões')));
       sg.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===modo))})}
     [['cartao','Por cartão'],['tipo','Por tipo de gasto']].forEach(function(o){var b=h('button',{type:'button',text:o[1]});b.dataset.m=o[0];b.addEventListener('click',function(){modo=o[0];try{localStorage.setItem('despesas_fatv',modo)}catch(e){}desenha()});sg.append(b)});
     topo.append(sg,corpo);desenha();
