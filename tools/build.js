@@ -27,7 +27,12 @@ let pwa=insereNoHead(app,
   `<meta http-equiv="Content-Security-Policy" content="${CSP}">`+
   '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">'+
   '<meta name="theme-color" content="#0B6257"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
-  '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Despesas"><meta name="referrer" content="no-referrer">');
+  '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Despesas"><meta name="referrer" content="no-referrer">'+
+  /* menu de baixo no app instalado: sem a folga extra de 14 px (pensada para o app do Claude, que não informa a área da barrinha
+     de início); o botão + desce junto. O artefato não recebe este estilo. */
+  '<style>@media (max-width:899px){html .nav{padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 14px))!important}'+
+  'html .fab{bottom:calc(78px + max(8px,calc(env(safe-area-inset-bottom,0px) - 14px)))!important}'+
+  'html .conteudo{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}}</style>');
 pwa=insereAntesDoApp(pwa,'<script src="config.js"></script>\n<script src="shim.js"></script>\n'+
   "<script>/* cd_sem_sw=1: diagnóstico, roda sem a cópia offline (service worker) */\n"+
   "if('serviceWorker' in navigator){var semSW=false;try{semSW=localStorage.getItem('cd_sem_sw')==='1'}catch(e){}\n"+

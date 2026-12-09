@@ -141,6 +141,11 @@ function espInicia(){
    Não usar CDSync aqui: este script roda antes do shim.js e a 1ª medição subia o menu por meio segundo. */
 troca("var lift=(W<900&&cheia&&y<80)?62:0;","var noClaude=(function(){try{return window.self!==window.top}catch(e){return true}})();var lift=(noClaude&&W<900&&cheia&&y<80)?62:0;",'nav-lift só no claude.ai');
 
+/* 5c. Campo de valor: a seleção automática (30 ms depois do foco) só vale se o campo ainda estiver com o foco.
+   Sem isso, select() puxava o foco de volta quando se trocava de campo nesse intervalo, e o texto seguinte caía no valor. */
+troca("document.addEventListener('focusin',function(e){var el=e.target;if(!ehValor(el))return;setTimeout(function(){try{el.select()}catch(x){}},30)});",
+      "document.addEventListener('focusin',function(e){var el=e.target;if(!ehValor(el))return;setTimeout(function(){if(document.activeElement!==el)return;try{el.select()}catch(x){}},30)});",'seleção do campo de valor');
+
 /* 6. Mensagens que citavam só o claude.ai */
 troca("aviso('O banco não está disponível nesta visualização. Abra o artefato pelo claude.ai, com a sua conta.');","aviso('O banco não está disponível nesta visualização.');",'semBanco');
 
