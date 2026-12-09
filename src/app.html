@@ -1789,6 +1789,40 @@ details.rq .nota-p{margin:6px 0 0}
 /* PC: verba e o que vem pela frente lado a lado; a rosca com a lista ao lado, na largura toda */
 @media (min-width:900px){.dash>.vz,.dash>.fr{grid-column:span 6!important}.dash>.vz{align-self:stretch}.pz-c{grid-template-columns:200px minmax(0,420px);justify-content:start;gap:48px}}
 @media (min-width:700px) and (max-width:1239px){.dash>.vz,.dash>.fr{grid-column:span 1!important}}
+/* painel de filtros no visual novo */
+#contas .c-painel.cz-pn:not(.aberto){display:none!important}
+#contas .c-painel.cz-pn.aberto{display:grid!important;gap:14px;padding:16px 18px 14px;border-radius:22px!important;background:#fff}
+.cz-pt{display:flex;align-items:center;gap:12px}.cz-pt b{font-size:16px;flex:1}
+.cz-pt .link{padding:0;font-size:13.5px;font-weight:600}
+.cz-x{width:34px;height:34px;border-radius:999px;border:0;background:#F1F4F3;display:grid;place-items:center;color:#3B4750;cursor:pointer}
+.cz-x svg,.cz-tg svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.cz-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (min-width:900px){.cz-g{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr)}}
+@media (max-width:899px){.cz-bu{grid-column:1/-1;order:-1}.cz-g .cz-sw{align-self:end;height:44px}}
+@media (min-width:900px){.cz-g .cz-sw{grid-column:1/-1}}
+#contas .cz-f{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:#5B6770;min-width:0}
+#contas .cz-f select,#contas .cz-in{height:44px;width:100%;border-radius:14px!important;border:1.5px solid transparent;background:#F1F4F3;font-size:14.5px;color:#1d2329}
+#contas .cz-f select{-webkit-appearance:none;appearance:none;padding:0 34px 0 12px;text-overflow:ellipsis;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6770' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:16px}
+#contas .cz-f.on{color:var(--vd)}
+#contas .cz-f.on select,#contas .cz-f.on .cz-in{background-color:#E6F4EC;border-color:var(--vd);color:var(--vd);font-weight:600}
+#contas .cz-f select:focus-visible,#contas .cz-in:focus-within{outline:none;border-color:var(--vd);background-color:#fff}
+#contas .cz-in{display:flex;align-items:center;gap:8px;padding:0 12px}
+#contas .cz-in svg{width:17px;height:17px;flex:none;stroke:#5B6770;fill:none;stroke-width:2.2;stroke-linecap:round}
+#contas .cz-in input{border:0!important;background:none!important;padding:0!important;height:100%;flex:1;min-width:0;font:inherit;color:inherit;outline:none;box-shadow:none!important}
+.cz-sw{display:flex!important;align-items:center;gap:10px;font-size:14px;color:#1d2329;cursor:pointer;justify-self:start;position:relative}
+.cz-sw input{position:absolute;opacity:0;width:1px;height:1px}
+.cz-sw i{width:40px;height:24px;border-radius:999px;background:#D5DCD9;position:relative;transition:background .15s;flex:none}
+.cz-sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.cz-sw input:checked+i{background:var(--vd)}.cz-sw input:checked+i::after{transform:translateX(16px)}
+.cz-sw input:focus-visible+i{outline:2px solid var(--vd);outline-offset:2px}
+.cz-at{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cz-tg{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 10px 7px 13px;background:#E6F4EC;color:var(--vd);font-size:13.5px;font-weight:600;cursor:pointer;max-width:100%}
+.cz-tg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cz-at .link{padding:0 4px;font-size:13.5px}
+:root[data-theme="dark"] #contas .c-painel.cz-pn.aberto{background:var(--surface)}
+:root[data-theme="dark"] #contas .cz-f select,:root[data-theme="dark"] #contas .cz-in,:root[data-theme="dark"] .cz-x{background-color:var(--bg);color:var(--fg)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #contas .c-painel.cz-pn.aberto{background:var(--surface)}:root:not([data-theme="light"]) #contas .cz-f select,:root:not([data-theme="light"]) #contas .cz-in,:root:not([data-theme="light"]) .cz-x{background-color:var(--bg);color:var(--fg)}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -2904,7 +2938,9 @@ var ICONES={
   chev:'<path d="M9 6l6 6-6 6"/>',
   calm:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14h.01M12 14h.01M8.5 17h.01"/>',
   barras:'<path d="M6 20v-6M12 20V9M18 20V4"/>',
-  funil:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>'};
+  funil:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
+  xis:'<path d="M6 6l12 12M18 6L6 18"/>',
+  lupa:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'};
 function ico(nome){var s=document.createElement('span');s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+ICONES[nome]+'</svg>';return s.firstChild}
 function stat(ic,rot,val){return h('div',{class:'st'},h('span',{class:'ic'},ico(ic)),h('span',{text:rot}),h('b',{text:val}))}
 function ondas(){
@@ -3897,21 +3933,38 @@ function desenhaContas(){
   var fb=h('button',{type:'button',class:'c-chip c-fi'+(nAt?' on2':''),'aria-label':'Filtros'+(nAt?', '+nAt+' ativo(s)':'')},ico('funil'),h('span',{text:'Filtros'}),nAt?h('b',{text:String(nAt)}):null);fb.addEventListener('click',function(){cx.painel=!cx.painel;desenhaContas()});chips.append(fb);
   box.append(chips);
   {
-    var p=h('div',{class:'c-painel'+(cx.painel?' aberto':'')});
+    var p=h('div',{class:'c-painel cz-pn'+(cx.painel?' aberto':'')});
+    var catOps=state.cats.filter(function(c){return c.id!=='receitas'&&c.id!=='investimentos'}).map(function(c){return [c.id,c.nome]}),
+        pagOps=state.pags.map(function(c){return [c.id,nomeExib(c)]}),
+        tipOps=[['fixa','Fixa'],['variavel','Variável'],['parcelada','Parcelada'],['receita','Receita']];
+    function limpa(){cx.cat=cx.pag=cx.tipo=cx.busca='';cx.exc=false;cx.open=null;desenhaContas()}
     function sel(rot,key,opts){
       var s=h('select',{'aria-label':rot},h('option',{value:'',text:'Todas'}));
       opts.forEach(function(o){s.append(h('option',{value:o[0],text:o[1]}))});s.value=cx[key];
       s.addEventListener('change',function(){cx[key]=s.value;cx.open=null;desenhaContas()});
-      return h('label',null,h('span',{text:rot}),s);
+      return h('label',{class:'cz-f'+(cx[key]?' on':'')},h('span',{text:rot}),s);
     }
-    p.append(sel('Categoria','cat',state.cats.filter(function(c){return c.id!=='receitas'&&c.id!=='investimentos'}).map(function(c){return [c.id,c.nome]})),
-      sel('Pagamento','pag',state.pags.map(function(c){return [c.id,nomeExib(c)]})),
-      sel('Tipo','tipo',[['fixa','Fixa'],['variavel','Variável'],['parcelada','Parcelada'],['receita','Receita']]));
-    var bi=h('input',{type:'search',placeholder:'descrição ou observação','aria-label':'Buscar'});bi.value=cx.busca;bi.addEventListener('change',function(){cx.busca=bi.value;cx.open=null;desenhaContas()});
-    p.append(h('label',null,h('span',{text:'Buscar'}),bi));
-    var ce=h('input',{type:'checkbox'});ce.checked=cx.exc;ce.addEventListener('change',function(){cx.exc=ce.checked;desenhaContas()});
-    p.append(h('label',{class:'c-ex'},ce,h('span',{text:'Mostrar excluídos'})),h('button',{type:'button',class:'link',text:'Limpar filtros',onclick:function(){cx.cat=cx.pag=cx.tipo=cx.busca='';cx.exc=false;desenhaContas()}}));
+    var fx=h('button',{type:'button',class:'cz-x','aria-label':'Fechar filtros'},ico('xis'));fx.addEventListener('click',function(){cx.painel=false;desenhaContas()});
+    p.append(h('div',{class:'cz-pt'},h('b',{text:'Filtros'}),nAt?h('button',{type:'button',class:'link',text:'Limpar tudo',onclick:limpa}):null,fx));
+    var ce=h('input',{type:'checkbox',role:'switch'});ce.checked=cx.exc;ce.addEventListener('change',function(){cx.exc=ce.checked;desenhaContas()});
+    var bi=h('input',{type:'search',placeholder:'Descrição ou observação','aria-label':'Buscar'});bi.value=cx.busca;bi.addEventListener('change',function(){cx.busca=bi.value;cx.open=null;desenhaContas()});
+    p.append(h('div',{class:'cz-g'},sel('Categoria','cat',catOps),sel('Pagamento','pag',pagOps),sel('Tipo','tipo',tipOps),
+      h('label',{class:'cz-f cz-bu'+(cx.busca?' on':'')},h('span',{text:'Buscar'}),h('div',{class:'cz-in'},ico('lupa'),bi)),
+      h('label',{class:'c-ex cz-sw'},ce,h('i'),h('span',{text:'Mostrar excluídos'}))));
     box.append(p);
+    /* com o painel fechado, os filtros ativos viram etiquetas que se tiram com um toque */
+    if(nAt&&!cx.painel){
+      var at=h('div',{class:'cz-at'});
+      function nm(ops,v){var o=ops.filter(function(x){return x[0]===v})[0];return o?o[1]:v}
+      function tag(txt,fn){var b=h('button',{type:'button',class:'cz-tg','aria-label':'Tirar filtro '+txt},h('span',{text:txt}),ico('xis'));b.addEventListener('click',function(){fn();cx.open=null;desenhaContas()});at.append(b)}
+      if(cx.cat)tag(nm(catOps,cx.cat),function(){cx.cat=''});
+      if(cx.pag)tag(nm(pagOps,cx.pag),function(){cx.pag=''});
+      if(cx.tipo)tag(nm(tipOps,cx.tipo),function(){cx.tipo=''});
+      if(cx.busca)tag('“'+cx.busca+'”',function(){cx.busca=''});
+      if(cx.exc)tag('Com excluídos',function(){cx.exc=false});
+      if(nAt>1)at.append(h('button',{type:'button',class:'link',text:'Limpar',onclick:limpa}));
+      box.append(at);
+    }
   }
   /* lista */
   var lista=h('div',{class:'c-lista'}),plano=nAt>0,grupos={},ordem=[],n=0,aviso2=null;
