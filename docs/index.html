@@ -1059,7 +1059,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   </section>
 
   <section id="v-detalhes" aria-label="Detalhes" hidden>
-    <div class="tit"><div><h1>Detalhes</h1><p class="sub">Para onde vai o dinheiro</p></div><div class="tit-r"><div class="bar periodo" data-periodo="mes"></div><span data-sino></span></div></div>
+    <div class="tit tc tcp tcd"><div class="tc-m"><svg class="folha logo-q" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="6" fill="#0B4F45"/><rect x="9" y="24" width="6" height="11" rx="1.5" fill="#3fc79a"/><rect x="19" y="18" width="6" height="17" rx="1.5" fill="#16A36A"/><rect x="29" y="11" width="6" height="24" rx="1.5" fill="#E9A23B"/></svg><div><h1>Detalhes</h1><p class="tc-s">Para onde vai o dinheiro</p></div></div><div class="tit-r"><span data-sino></span><div class="bar periodo" data-periodo="mes"></div></div></div>
     <div id="detalhes" style="display:grid;gap:16px;margin-top:14px"></div>
   </section>
 
@@ -1823,6 +1823,37 @@ details.rq .nota-p{margin:6px 0 0}
 :root[data-theme="dark"] #contas .c-painel.cz-pn.aberto{background:var(--surface)}
 :root[data-theme="dark"] #contas .cz-f select,:root[data-theme="dark"] #contas .cz-in,:root[data-theme="dark"] .cz-x{background-color:var(--bg);color:var(--fg)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #contas .c-painel.cz-pn.aberto{background:var(--surface)}:root:not([data-theme="light"]) #contas .cz-f select,:root:not([data-theme="light"]) #contas .cz-in,:root:not([data-theme="light"]) .cz-x{background-color:var(--bg);color:var(--fg)}}
+/* ===== aba Detalhes no visual novo ===== */
+#detalhes>.dz{margin-bottom:0}
+.dz .cz-d .hz-r{white-space:nowrap}
+.dz .hz-c{flex-wrap:nowrap;white-space:nowrap}
+#pcx-hoje-r{margin-left:8px}
+#detalhes .dz-seg{max-width:none;width:100%}
+#detalhes .dz-seg button{flex:1;border:0;border-radius:999px;background:none;padding:10px 4px;font-size:14px;font-weight:600;color:#3B4750;box-shadow:none!important}
+#detalhes .dz-seg button[aria-pressed="true"]{background:var(--vd)!important;color:#fff!important}
+@media (max-width:420px){#detalhes .dz-seg button{font-size:13px;padding:9px 2px}}
+@media (min-width:900px){#detalhes .dz-seg{max-width:560px}}
+#detalhes .card2 .hd .ib{background:#E6F4EC;color:var(--vd)}
+#detalhes .d-two{display:none}
+/* Parcelas: campos no mesmo estilo dos filtros, gráfico sem estourar a tela */
+#detalhes .campos label{font-size:12.5px;font-weight:600;color:#5B6770;gap:5px}
+#detalhes .campos input,#detalhes .campos select{height:44px;border:1.5px solid transparent!important;background-color:#F1F4F3;border-radius:14px!important;font-size:15px;color:#1d2329;padding:0 12px;box-shadow:none!important}
+#detalhes .campos select{-webkit-appearance:none;appearance:none;padding-right:34px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6770' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 11px center;background-size:16px}
+#detalhes .campos input:focus,#detalhes .campos select:focus{outline:none;border-color:var(--vd)!important;background-color:#fff}
+#detalhes .pcx .campos{grid-template-columns:1fr 1fr}
+#detalhes .pcx-big.pos{color:var(--vd)}
+#detalhes .pcx-bars{gap:4px;min-height:120px}
+#detalhes .pcx-b{min-width:0}
+#detalhes .pcx-b i{border-radius:6px 6px 2px 2px;background:#2E9A7E}
+#detalhes .pcx-b i.low{background:#E9A23B}#detalhes .pcx-b i.neg{background:#E5675A}
+#detalhes .pcx-v{font-size:10px;font-weight:600;color:#5B6770;min-height:13px}
+#detalhes .pcx-b u{font-size:10.5px}
+#detalhes details.cd{box-shadow:none!important;background:#F4F7F6!important;border-radius:14px!important}
+#detalhes .pcx .bar-acoes .primary{background:var(--vd);border-color:var(--vd)}
+#detalhes .pcx-ver{border-radius:14px}
+:root[data-theme="dark"] #detalhes .campos input,:root[data-theme="dark"] #detalhes .campos select,:root[data-theme="dark"] #detalhes details.cd{background-color:var(--bg)!important;color:var(--fg)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #detalhes .campos input,:root:not([data-theme="light"]) #detalhes .campos select,:root:not([data-theme="light"]) #detalhes details.cd{background-color:var(--bg)!important;color:var(--fg)}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -4739,7 +4770,7 @@ function pcxMoedaBlur(el){el.addEventListener('blur',function(){var p=parseMoney
 function pcxBarras(vals,rot,alt){
   var mx=Math.max.apply(null,vals.map(function(v){return Math.abs(v)}).concat([1])),h0=alt||96,box=h('div',{class:'pcx-bars'});
   vals.forEach(function(v,i){
-    var col=v<0?'neg':(v<15000?'low':'ok'),b=h('div',{class:'pcx-b'},h('s',{class:'pcx-v'+(v<0?' neg':''),text:pcxK(v)}),h('i',{class:col,style:'height:'+Math.max(3,Math.abs(v)/mx*h0)+'px',title:rot[i]+': '+fmtS(v)}),h('u',{text:rot[i]}));
+    var col=v<0?'neg':(v<15000?'low':'ok'),b=h('div',{class:'pcx-b'},h('s',{class:'pcx-v'+(v<0?' neg':''),text:i===0||pcxK(v)!==pcxK(vals[i-1])?pcxK(v):''}),h('i',{class:col,style:'height:'+Math.max(3,Math.abs(v)/mx*h0)+'px',title:rot[i]+': '+fmtS(v)}),h('u',{text:rot[i]}));
     box.append(b);
   });
   return box;
@@ -4789,18 +4820,18 @@ function pcxSimula(){
 function montaParcelas(){
   var r=h('div',{class:'pcx'});
   r.append(h('p',{id:'pcx-estado',class:'erro',hidden:true}));
-  var f=card2('','Folga para parcelar',null,'pie');
+  var f=card2('','Folga para parcelar',null,'alvo');
   f.append(h('div',null,h('span',{id:'pcx-hoje',class:'pcx-big'}),h('small',{id:'pcx-hoje-r',class:'nota-s'})),h('p',{class:'nota-p',text:'Quanto sobra da receita base, mês a mês, depois da sobra mínima da sua meta e de tudo que já está lançado (fixas, parcelas, verba e demais despesas). Sobe quando as parcelas acabam.'}),h('div',{id:'pcx-graf'}),
     h('details',{class:'cd'},h('summary',{text:'Como calculei'}),h('div',{id:'pcx-calc',class:'vb-lista'})));
   r.append(f);
-  var s=card2('','Simular uma compra parcelada',null,'pie');
+  var s=card2('','Simular uma compra parcelada',null,'carteira');
   var sel=h('select',{id:'pcx-ini','aria-label':'Primeira parcela'});pcxMeses(14).slice(1).forEach(function(m){sel.append(h('option',{value:m,text:rotuloMes(m).toLowerCase()}))});
   var tot=h('input',{id:'pcx-total',type:'text',inputmode:'decimal',autocomplete:'off',placeholder:'0,00','aria-label':'Valor total'}),nn=h('input',{id:'pcx-n',type:'text',inputmode:'numeric',autocomplete:'off',value:'10','aria-label':'Número de parcelas'});
   [tot,nn].forEach(function(x){x.addEventListener('input',pcxSimula)});pcxMoedaBlur(tot);sel.addEventListener('change',pcxSimula);
   s.append(h('div',{class:'campos'},h('label',{for:'pcx-total',class:'larga'},'Valor total (R$)',tot),h('label',{for:'pcx-n'},'Parcelas',nn),h('label',{for:'pcx-ini'},'Primeira parcela',sel)),h('div',{id:'pcx-res',style:'display:grid;gap:10px;margin-top:10px'}));
   r.append(s);
-  var l=card2('','Parcelas que já existem',null,'pie');l.append(h('div',{id:'pcx-lista',class:'vb-lista'}));r.append(l);
-  var p=card2('','Premissa',null,'pie');
+  var l=card2('','Parcelas que já existem',null,'lista');l.append(h('div',{id:'pcx-lista',class:'vb-lista'}));r.append(l);
+  var p=card2('','Premissa',null,'bank');
   p.append(h('p',{class:'nota-p',text:'Receita mensal usada na folga (a base da sua meta de Sobras). A sobra mínima vem da tela de Metas de cada ano; o resto vem dos seus lançamentos.'}),
     h('div',{class:'campos'},h('label',{for:'pcx-rec',class:'larga'},'Receita mensal base',h('input',{id:'pcx-rec',type:'text',inputmode:'decimal',autocomplete:'off'}))),
     h('p',{id:'pcx-erro',class:'erro',hidden:true}),h('div',{class:'bar-acoes',style:'margin-top:8px'},h('button',{type:'button',class:'primary',text:'Salvar premissa',onclick:pcxSalvaCfg})));
@@ -4939,7 +4970,17 @@ function desenhaDetalhes(){
     var b=h('button',{type:'button',text:o[1],'aria-pressed':String(vista===o[0])});
     b.addEventListener('click',function(){try{localStorage.setItem('despesas_det',o[0])}catch(e){}desenhaDetalhes()});seg.append(b);
   });
-  cont.append(seg);
+  /* resumo do mês no cartão verde: total gasto, comparação com o mês anterior e a divisão à vista / crédito */
+  var Dp=dadosPag(ym),kp=Object.keys(Dp.por),tP=kp.reduce(function(a,k){return a+Dp.por[k].tot},0),cP=kp.filter(pagCredito).reduce(function(a,k){return a+Dp.por[k].tot},0),vP=tP-cP;
+  var dAnt=temPrev?agregaMeses([prevYm]).des:0,pD=dAnt>0?Math.round((A.des/dAnt-1)*100):null,mAnt=mnome(prevYm).toLowerCase();
+  function pc(v){return tP>0?' · '+Math.round(v/tP*100)+'%':''}
+  cont.append(h('section',{class:'hz cz dz'},
+    h('div',{class:'hz-l'},h('span',{class:'hz-r',text:'Gastos do mês'}),h('b',{class:'hz-v',text:fmtR0(A.des),title:fmtR(A.des)}),
+      pD==null?h('span',{class:'hz-c',text:'Sem mês anterior para comparar'}):pD===0?h('span',{class:'hz-c',text:'Igual a '+mAnt}):h('span',{class:'hz-c'},h('i',{class:pD<=0?'up':'dn'},ico(pD>0?'up':'down'),Math.abs(pD)+'%'),' vs. '+mAnt)),
+    h('div',{class:'hz-d cz-d'},
+      h('div',null,h('span',{class:'hz-r',text:'À vista'+pc(vP)}),h('b',{text:fmtR0(vP),title:fmtR(vP)})),
+      h('div',null,h('span',{class:'hz-r',text:'No crédito'+pc(cP)}),h('b',{text:fmtR0(cP),title:fmtR(cP)})))));
+  seg.classList.add('cz-seg','dz-seg');cont.append(seg);
   if(vista==='grupos')cont.append(blocoGrupos(A,{titulo:'Gastos por grupo',rot:'no mês',ym:ym,prev:temPrev?agregaMeses([prevYm]):null,prevYm:prevYm}));
   else if(vista==='pag')cont.append(blocoPagamento(ym,temPrev?prevYm:null));
   else if(vista==='parc'){if(!pcx.root)montaParcelas();cont.append(pcx.root);pcxCfgNaTela();pcxCarrega();atualizaParcelas()}
