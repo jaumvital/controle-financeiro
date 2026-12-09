@@ -1723,6 +1723,9 @@ details.rq .nota-p{margin:6px 0 0}
 .ev .ev-ec{font-size:11.5px;font-weight:700;fill:#0E4F40}
 .ev .ev-m{font-size:11px;fill:var(--muted)}.ev .ev-m.on{fill:var(--fg);font-weight:700}
 .ev .hit{fill:transparent;cursor:pointer}
+.ev .ev-lg text{font-size:11.5px;fill:var(--muted);font-weight:500}
+.ev .ev-v,.ev .ev-ec{paint-order:stroke;stroke:var(--surface);stroke-width:3.5px;stroke-linejoin:round}
+.ev .ev-v{display:none}.ev .ev-v.on{display:inline}
 .ev-q{margin-top:10px;background:#F3F7F5;border-radius:14px;padding:12px 14px}
 .ev-qt{font-size:13px;font-weight:700;color:var(--vd);margin-bottom:8px}
 .ev-qg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
@@ -2981,40 +2984,47 @@ function graficoEvol(S,i0,i1,Wd){
   var NS='http://www.w3.org/2000/svg',pts=S.slice(i0,i1+1);
   var k0=0;while(k0<pts.length-1&&!pts[k0].futuro&&!pts[k0].atual&&pts[k0].rec===0&&pts[k0].des===0)k0++;
   pts=pts.slice(k0);
-  var pl=10,pr=10,H1t=26,H1=92,gap=30,H2=112,pb=24,H=H1t+H1+gap+H2+pb;
+  /* um só painel: as barras (sobra do mês) ocupam a parte de baixo e a linha (em conta) a de cima, cada uma com a sua escala,
+     com uma faixa em comum no meio. Os valores ficam escritos: as alturas de uma e de outra não se comparam. */
+  var pl=10,pr=10,pt=30,pb=24,H=236,bot=H-pb,ph=bot-pt;
   var gw=(Wd-pl-pr)/pts.length,bw=Math.min(28,gw*.46),xs=pts.map(function(p,k){return pl+(k+.5)*gw});
   var svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 '+Wd+' '+H);svg.setAttribute('class','graf evol');svg.setAttribute('role','img');
-  svg.setAttribute('aria-label','Em conta acumulado e sobra de cada mês. Toque em um mês para ver os valores.');
+  svg.setAttribute('aria-label','Sobra de cada mês (barras) e em conta acumulado (linha). Toque em um mês para ver os valores.');
   function el(t,a,txt,pai){var e=document.createElementNS(NS,t);Object.keys(a).forEach(function(k){e.setAttribute(k,a[k])});if(txt!=null)e.textContent=txt;(pai||svg).appendChild(e);return e}
   var dfs=el('defs',{}),lg=el('linearGradient',{id:'ev-ar',x1:0,y1:0,x2:0,y2:1},null,dfs);
-  el('stop',{offset:'0%','stop-color':'#1F7A5C','stop-opacity':.28},null,lg);el('stop',{offset:'100%','stop-color':'#1F7A5C','stop-opacity':0},null,lg);
-  /* painel 1: em conta */
-  var rv=pts.map(function(p){return p.reserva}),rmx=Math.max.apply(null,rv),rmn=Math.min.apply(null,rv),rr=(rmx-rmn)||Math.max(100000,Math.abs(rmx)*.2);
-  var top1=H1t,bot1=H1t+H1;
-  function Y1(v){return bot1-6-(v-(rmn-rr*.08))/(rr*1.16)*(H1-12)}
-  el('text',{x:pl,y:14,'class':'ev-t'},'Em conta');
-  var lastReal=-1;pts.forEach(function(p,k){if(!p.futuro)lastReal=k});
-  var pp=pts.map(function(p,k){return [xs[k],Y1(p.reserva)]});
-  if(lastReal>=0){
-    var real=pp.slice(0,lastReal+1),dA=curva(real)+' L'+real[real.length-1][0].toFixed(1)+','+bot1+' L'+real[0][0].toFixed(1)+','+bot1+' Z';
-    el('path',{d:dA,fill:'url(#ev-ar)',stroke:'none'});
-    el('path',{d:curva(real),fill:'none',stroke:'#1F7A5C','stroke-width':2.6,'stroke-linecap':'round','stroke-linejoin':'round'});
-  }
-  if(lastReal<pts.length-1)el('path',{d:curva(pp.slice(Math.max(0,lastReal))),fill:'none',stroke:'#1F7A5C','stroke-width':2.4,'stroke-dasharray':'5 5',opacity:.6});
-  /* painel 2: sobra do mês */
-  var top2=bot1+gap,bot2=top2+H2;
+  el('stop',{offset:'0%','stop-color':'#1F7A5C','stop-opacity':.22},null,lg);el('stop',{offset:'100%','stop-color':'#1F7A5C','stop-opacity':0},null,lg);
+  /* legenda */
+  var lgd=el('g',{'class':'ev-lg'});
+  el('line',{x1:pl,x2:pl+16,y1:11,y2:11,stroke:'#1F7A5C','stroke-width':2.6,'stroke-linecap':'round'},null,lgd);el('text',{x:pl+22,y:15},'Em conta',lgd);
+  el('rect',{x:pl+92,y:5,width:10,height:12,rx:2.5,fill:'#1E9A62'},null,lgd);el('text',{x:pl+108,y:15},'Sobra do mês',lgd);
+  /* barras: faixa de baixo (do 32% da altura até o fim) */
   var sv=pts.map(function(p){return p.saldo}).concat([0]),smx=Math.max.apply(null,sv),smn=Math.min.apply(null,sv),sr=(smx-smn)||100000;
-  function Y2(v){return top2+16+(smx-v)/sr*(H2-32)}
-  el('text',{x:pl,y:top2-10,'class':'ev-t'},'Sobra do mês');
+  var b0=pt+ph*.32+14,b1=bot-14;
+  function Y2(v){return b0+(smx-v)/sr*(b1-b0)}
   el('line',{x1:pl,x2:Wd-pr,y1:Y2(0),y2:Y2(0),'class':'ev-zero'});
-  var guia=el('line',{x1:0,x2:0,y1:top1,y2:bot2,'class':'ev-guia'});
+  var guia=el('line',{x1:0,x2:0,y1:pt-6,y2:bot,'class':'ev-guia'});
   var barras=[],rotV=[],pontos=[],meses=[];
   pts.forEach(function(p,k){
     var x=xs[k],y0=Y2(0),y1=Y2(p.saldo),neg=p.saldo<0;
     barras.push(el('rect',{x:x-bw/2,y:Math.min(y0,y1),width:bw,height:Math.max(2,Math.abs(y1-y0)),rx:5,fill:neg?'#E5584A':'#1E9A62','class':'ev-b'+(p.futuro?' fut':'')}));
-    rotV.push(el('text',{x:x,y:neg?Math.max(y0,y1)+13:Math.min(y0,y1)-5,'text-anchor':'middle','class':'ev-v'+(neg?' neg':'')},(neg?'−':'')+rotK(Math.abs(p.saldo)).replace(' mil','k')));
-    pontos.push(el('circle',{cx:pp[k][0],cy:pp[k][1],r:3.2,'class':'ev-p'+(p.futuro?' fut':'')}));
     meses.push(el('text',{x:x,y:H-7,'text-anchor':'middle','class':'ev-m'},p.mes));
+  });
+  /* linha: faixa de cima (do topo até 62% da altura) */
+  var rv=pts.map(function(p){return p.reserva}),rmx=Math.max.apply(null,rv),rmn=Math.min.apply(null,rv),rr=(rmx-rmn)||Math.max(100000,Math.abs(rmx)*.2);
+  var l0=pt+16,l1=pt+ph*.62;
+  function Y1(v){return l1-(v-rmn)/rr*(l1-l0)}
+  var lastReal=-1;pts.forEach(function(p,k){if(!p.futuro)lastReal=k});
+  var pp=pts.map(function(p,k){return [xs[k],Y1(p.reserva)]});
+  if(lastReal>=0){
+    var real=pp.slice(0,lastReal+1);
+    el('path',{d:curva(real)+' L'+real[real.length-1][0].toFixed(1)+','+bot+' L'+real[0][0].toFixed(1)+','+bot+' Z',fill:'url(#ev-ar)',stroke:'none','class':'ev-area'});
+    el('path',{d:curva(real),fill:'none',stroke:'#1F7A5C','stroke-width':2.6,'stroke-linecap':'round','stroke-linejoin':'round'});
+  }
+  if(lastReal<pts.length-1)el('path',{d:curva(pp.slice(Math.max(0,lastReal))),fill:'none',stroke:'#1F7A5C','stroke-width':2.4,'stroke-dasharray':'5 5',opacity:.6});
+  pts.forEach(function(p,k){
+    var y0=Y2(0),y1=Y2(p.saldo),neg=p.saldo<0;
+    rotV.push(el('text',{x:xs[k],y:0,'text-anchor':'middle','class':'ev-v'+(neg?' neg':'')},(neg?'−':'')+rotK(Math.abs(p.saldo)).replace(' mil','k')));
+    pontos.push(el('circle',{cx:pp[k][0],cy:pp[k][1],r:3.2,'class':'ev-p'+(p.futuro?' fut':'')}));
   });
   var vEc=el('text',{x:0,y:0,'text-anchor':'middle','class':'ev-ec'},'');
   /* quadro do mês escolhido */
@@ -3027,7 +3037,11 @@ function graficoEvol(S,i0,i1,Wd){
     pontos.forEach(function(c,j){c.setAttribute('r',j===k?5.5:3.2);c.classList.toggle('on',j===k)});
     meses.forEach(function(t,j){t.classList.toggle('on',j===k)});
     guia.setAttribute('x1',xs[k]);guia.setAttribute('x2',xs[k]);
-    vEc.textContent=fmtR0(p.reserva).replace('R$ ','');vEc.setAttribute('x',Math.min(Wd-pr-28,Math.max(pl+28,xs[k])));vEc.setAttribute('y',Math.max(top1+2,pp[k][1]-11));
+    /* valor da barra só no mês escolhido: na ponta da barra; se bater no ponto da linha, logo abaixo do eixo (ou acima, se negativa) */
+    var y0=Y2(0),y1=Y2(p.saldo),ng=p.saldo<0,ty=ng?Math.max(y0,y1)+14:Math.min(y0,y1)-6;
+    if(Math.abs(ty-4-pp[k][1])<16)ty=ng?y0-6:y0+15;
+    rotV[k].setAttribute('y',ty);
+    vEc.textContent=fmtR0(p.reserva).replace('R$ ','');vEc.setAttribute('x',Math.min(Wd-pr-28,Math.max(pl+28,xs[k])));vEc.setAttribute('y',Math.max(pt+2,pp[k][1]-11));
     qT.textContent=MESES[p.i]+(p.futuro?' · estimado':p.atual?' · mês atual':'');
     q1.b.textContent=fmtS(p.saldo);q1.b.className=p.saldo<0?'neg':'';
     q2.b.textContent=fmtS(p.reserva);q3.b.textContent=fmtR(p.rec);q4.b.textContent=fmtR(p.des);
