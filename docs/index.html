@@ -1938,6 +1938,13 @@ details.rq .nota-p{margin:6px 0 0}
 .wl-fx .wl-sum{background:none;padding:0;margin:0}
 .wl-fx .wl-sh{justify-content:flex-start;gap:10px;align-items:baseline}.wl-fx .wl-sh b{font-size:26px}
 @media (min-width:1100px){.wl-wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr)!important}.wl-wrap>.d-card:first-child{grid-column:auto!important}}
+/* seletor do quadro Faturas do mês */
+.wl-fsg{display:flex;background:#F1F4F3;border-radius:999px;padding:3px;margin:2px 0 14px}
+.wl-fsg button{flex:1;border:0;background:none;border-radius:999px;padding:8px 6px;font:inherit;font-size:13.5px;font-weight:600;color:#5B6770;box-shadow:none!important}
+.wl-fsg button[aria-pressed="true"]{background:#fff;color:var(--vd);box-shadow:0 1px 3px rgba(16,40,30,.15)!important}
+.wl-fnd{margin-top:8px}
+:root[data-theme="dark"] .wl-fsg{background:var(--bg)}:root[data-theme="dark"] .wl-fsg button[aria-pressed="true"]{background:var(--surface)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .wl-fsg{background:var(--bg)}:root:not([data-theme="light"]) .wl-fsg button[aria-pressed="true"]{background:var(--surface)}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5059,9 +5066,18 @@ function blocoCarteira(ym,VP){
       var ro=h('button',{type:'button',class:'wl-r','aria-expanded':'false'},h('i',{class:'dot',style:'background:#C5CDD2'}),h('span',{class:'n',text:'Outros '+rest.length+' tipos'}),h('b',{text:brl(vr)}),h('span',{class:'p',text:Math.round(vr/tf*100)+'%'}),h('span',{class:'cv'},ico('chev')));
       ro.addEventListener('click',function(){var a2=ro.getAttribute('aria-expanded')!=='true';ro.setAttribute('aria-expanded',String(a2));box.hidden=!a2});lg2.append(ro,box)}
     if(nds)lg2.append(rw({n:nds.n,v:nds.v},'nd'));
-    var nC=cred.filter(function(k){return F[k]}).length;
+    /* quadro "Faturas do mês": rosca com seletor por cartão ou por tipo de gasto */
     topo=card2('d-card wl-fx','Faturas do mês',null,'carteira');
-    topo.append(h('div',{class:'wl-sum'},h('div',{class:'wl-sh'},h('b',{text:fmtR(tf)}),h('span',{text:nC+(nC===1?' cartão':' cartões')})),br,lg2));
+    var modo=(function(){try{return localStorage.getItem('despesas_fatv')==='tipo'?'tipo':'cartao'}catch(e){return 'cartao'}})();
+    var corpo=h('div',{class:'wl-fxc'}),sg=h('div',{class:'wl-fsg',role:'group','aria-label':'Ver faturas por'});
+    function porCartao(){return cred.filter(function(k){return V[k]>0}).map(function(k){var mk=marcaPag(k);return{v:V[k],c:BRAND_C[mk]||cor[k],n:nomeCartaoD(k),k:k}})}
+    function porTipo(){return sl.map(function(x){return{v:x.v,c:x.n==='Não detalhado'?'#F2B84B':x.c,n:x.n,k:x.n}})}
+    function desenha(){corpo.textContent='';var it=modo==='tipo'?porTipo():porCartao(),tt=it.reduce(function(a,x){return a+x.v},0);
+      corpo.append(roscaG(it,fmtR(tt),modo==='tipo'?'por tipo':'em '+it.length+(it.length===1?' cartão':' cartões')));
+      if(modo==='tipo'&&nd>0)corpo.append(h('p',{class:'nota-s wl-fnd',text:fmtR(nd)+' das faturas não têm lançamento (não detalhado).'}));
+      sg.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.m===modo))})}
+    [['cartao','Por cartão'],['tipo','Por tipo de gasto']].forEach(function(o){var b=h('button',{type:'button',text:o[1]});b.dataset.m=o[0];b.addEventListener('click',function(){modo=o[0];try{localStorage.setItem('despesas_fatv',modo)}catch(e){}desenha()});sg.append(b)});
+    topo.append(sg,corpo);desenha();
   }
   /* uma carteira só: à vista em cima, crédito embaixo, com um separador entre os dois */
   var lc=card2('d-card wl-cart','Carteira',null,'bank');
@@ -5079,6 +5095,7 @@ var WALLET={nubank:{bg:'linear-gradient(135deg,#9A1FE6,#6A06AE)'},c6:{bg:'linear
   pix:{bg:'linear-gradient(135deg,#3CC8B8,#16897D)'},mercadopago:{bg:'linear-gradient(135deg,#1DB0F0,#0078B8)'},porto:{bg:'linear-gradient(135deg,#17A9FF,#0566C2)',lw:1},
   santander:{bg:'linear-gradient(135deg,#F0262B,#B30A10)',lw:1},itau:{bg:'linear-gradient(135deg,#FF8A1C,#E35F00)'},inter:{bg:'linear-gradient(135deg,#FF9A3C,#FF6A00)'},
   bradesco:{bg:'linear-gradient(135deg,#E4234B,#A3102F)'},caixa:{bg:'linear-gradient(135deg,#1B6FC0,#0A4B8C)'},bb:{bg:'linear-gradient(135deg,#3B66D6,#1E3F9E)'},wise:{bg:'linear-gradient(135deg,#9FE870,#5FB93A)'},xp:{bg:'linear-gradient(135deg,#2b2b2b,#000)'}};
+var BRAND_C={nubank:'#8A14D6',c6:'#2E2E2E',btg:'#4F7189',porto:'#0B8CE9',mercadopago:'#00A6E8',santander:'#E4141B',itau:'#F07A10',inter:'#FF7A00',pix:'#2BB3A3',bradesco:'#CC1A3F',caixa:'#1460AA',bb:'#2F55C8',wise:'#7BC94A',xp:'#111'};
 function marcaPag(id){var p=state.pags.find(function(x){return x.id===id});if(!p)return null;var n=semAcento(p.nome),k=null;
   LOGO_RX.concat([[/itau/,'itau'],[/inter\b/,'inter'],[/bradesco/,'bradesco'],[/caixa/,'caixa'],[/banco do brasil|\bbb\b/,'bb'],[/wise/,'wise'],[/\bxp\b/,'xp']]).some(function(r){if(r[0].test(n)){k=r[1];return true}});return k}
 function escurece(hx){var n=parseInt(hx.slice(1),16),r=(n>>16)&255,g=(n>>8)&255,b=n&255;function f(x){return Math.round(x*.62)}return 'rgb('+f(r)+','+f(g)+','+f(b)+')'}
