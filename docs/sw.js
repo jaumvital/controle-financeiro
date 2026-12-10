@@ -2,7 +2,7 @@
    Nunca intercepta nem guarda pedidos de outros endereços (API do Google, login): eles passam direto pela rede.
    Regra de ouro: na dúvida, entrega a cópia guardada; nunca entrega ao Safari uma resposta que ele possa recusar
    (redirecionada, de erro ou incompleta), porque no app instalado isso vira tela branca. */
-var VERSAO='823d0556d6fa';
+var VERSAO='2f81f416ba6c';
 var CACHE='cd-app-'+VERSAO;
 var ARQS=['./','index.html','config.js','shim.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/icon-180.png'];
 self.addEventListener('install',function(e){

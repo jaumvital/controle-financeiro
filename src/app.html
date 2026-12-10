@@ -2944,18 +2944,20 @@ function cfAbreEspera(){
   return false;
 }
 function animaNumeros(root){
+  /* números de destaque contam do zero até o valor ao abrir a tela (com ou sem centavos, com sinal) */
   if(!root||semMov||!document.body.classList.contains('cf-enter'))return;
-  root.querySelectorAll('.kpi').forEach(function(k){
-    var b=k.querySelector('b'),lb=k.querySelector('.kh span:last-child');if(!b||!lb)return;
-    var m=/^(−|-)?R\$ ([\d.]+),(\d{2})$/.exec(b.textContent.trim());if(!m)return;
-    var alvo=(m[1]?-1:1)*(parseInt(m[2].replace(/\./g,''),10)*100+parseInt(m[3],10)),key=lb.textContent,ini=CFN[key]==null?0:CFN[key],t0=null,fin=b.textContent;
+  root.querySelectorAll('.kpi b,.hz-v,.hz-d b,.hm-t b,.vz-v,.fr-v,.cz-d b').forEach(function(b,ix){
+    if(b.children.length)return;
+    var fin=b.textContent.trim(),m=/^(−|-)?R\$ ([\d.]+)(?:,(\d{2}))?$/.exec(fin);if(!m)return;
+    var cts=m[3]!=null,alvo=(m[1]?-1:1)*(parseInt(m[2].replace(/\./g,''),10)*100+(cts?parseInt(m[3],10):0)),key=root.id+'|'+ix,ini=CFN[key]==null?0:CFN[key],t0=null;
     if(ini===alvo)return;
+    function fmt(v){return cts?fmtS(v):(v<0?'−':'')+fmtR0(Math.abs(v))}
     function passo(ts){
-      if(t0==null)t0=ts;var p=Math.min(1,(ts-t0)/650),e=1-Math.pow(1-p,3),v=Math.round(ini+(alvo-ini)*e);
+      if(t0==null)t0=ts;var p=Math.min(1,(ts-t0)/700),e=1-Math.pow(1-p,3),v=Math.round(ini+(alvo-ini)*e);
       CFN[key]=v;if(!b.isConnected)return;
-      b.textContent=p>=1?fin:fmtS(v);if(p<1)requestAnimationFrame(passo);
+      b.textContent=p>=1?fin:fmt(v);if(p<1)requestAnimationFrame(passo);
     }
-    requestAnimationFrame(passo);
+    b.textContent=fmt(ini);requestAnimationFrame(passo);
   });
 }/* arrastar o dedo para o lado: nas 5 telas do menu de baixo vai para a aba vizinha (esquerda = próxima, direita = anterior);
    nas subtelas do Mais, arrastar para a direita a partir da metade esquerda volta uma tela. Só navega, nunca grava nada. */
@@ -5362,6 +5364,7 @@ function desenhaDetalhes(){
   else if(vista==='pag')cont.append(blocoCarteira(ym,VP));
   else if(vista==='parc'){var mudou=pcx.base!==ym;pcx.base=ym;if(!pcx.root)montaParcelas();cont.append(pcx.root);if(mudou){pcxOpcoesIni($('pcx-ini'));pcxSimula()}pcxCfgNaTela();pcxCarrega();atualizaParcelas()}
   else cont.append(blocoFaturas(ym));
+  animaNumeros(cont);
 }
 function desenhaReservas(){
   var cont=$('reservas');if(!cont)return;cont.textContent='';
@@ -5419,7 +5422,7 @@ function desenhaReservas(){
       h('div',null,h('b',{text:d.descricao||nomeCat(d.categoria)}),h('small',{text:nomeCat(d.categoria)+' · '+nomePag(d.pagamento)})),h('strong',{text:fmtR(d.realizado_c)})))});
     iv.append(ul);
     if(its.length>6){var bt=h('button',{type:'button',class:'rz-vt',text:'Ver todos ('+its.length+')'});bt.addEventListener('click',function(){ul.classList.toggle('tudo');bt.textContent=ul.classList.contains('tudo')?'Mostrar menos':'Ver todos ('+its.length+')'});iv.append(bt)}}
-  cont.append(iv);
+  cont.append(iv);animaNumeros(cont);
 }
 function fmtK(c){var r=c/100,a=Math.abs(r),t=a>=1000?(a/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':String(Math.round(a));return (r<0?'−':'')+t}
 function fmtS0(c){return (c<0?'−':'')+fmtR0(Math.abs(c))}
