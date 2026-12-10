@@ -1083,7 +1083,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
     </ul>
     <h2 class="mg-t">Seus dados</h2>
     <ul class="menu menu-ic">
-      <li><button type="button" data-go="backup"><span class="mi" style="--c:#4F5BD5" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span><span>Exportar e backup<small>Baixar seus dados em JSON e CSV</small></span><span aria-hidden="true">›</span></button></li>
+      <li><button type="button" data-go="backup"><span class="mi" style="--c:#1E9A62" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/></svg></span><span>Planilha Google<small>Sincronização, pendências e bloqueio com Face ID</small></span><span aria-hidden="true">›</span></button></li>
       <li><button type="button" data-go="hist"><span class="mi" style="--c:#8A97A3" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Histórico<small>Últimas 100 alterações</small></span><span aria-hidden="true">›</span></button></li>
     </ul>
   </section>
@@ -1130,13 +1130,11 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
     <div id="mapa-corpo" style="display:grid;gap:14px"></div>
   </section>
 
-  <section id="v-backup" aria-label="Exportar e backup" hidden>
-    <div class="tit tc tcp tsub"><div class="tc-m"><button type="button" class="t-volta" data-go="mais" aria-label="Voltar para Mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="mi t-ic" style="--c:#4F5BD5" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span><div><h1>Exportar e backup</h1><p class="tc-s">Baixar seus dados em JSON e CSV</p></div></div></div>
-    <div id="bk-status" class="msg" style="margin-bottom:12px"></div>
-    <p id="bk-semdl" class="msg" hidden style="margin-bottom:12px">Baixar arquivos não está disponível nesta visualização. Abra o artefato pelo claude.ai.</p>
+  <section id="v-backup" aria-label="Planilha Google" hidden>
+    <div class="tit tc tcp tsub"><div class="tc-m"><button type="button" class="t-volta" data-go="mais" aria-label="Voltar para Mais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="mi t-ic" style="--c:#1E9A62" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 9v12"/></svg></span><div><h1>Planilha Google</h1><p class="tc-s">Sincronização, pendências e bloqueio</p></div></div></div>
     <div style="display:grid;gap:14px">
       <div class="card2">
-        <h2 style="margin:0">Planilha Google (banco de dados)</h2>
+        <h2 style="margin:0">Banco de dados</h2>
         <p id="esp-status" class="nota-p" role="status" aria-live="polite">Planilha: aguardando conexão…</p>
         <div class="bar-acoes"><a class="btn-link" id="esp-abrir" href="#" target="_blank" rel="noopener">Abrir planilha</a><button type="button" id="esp-sync">Sincronizar agora</button><button type="button" id="esp-sair" hidden>Desconectar</button></div>
         <div class="bar-acoes"><button type="button" id="esp-exportar">Exportar pendências</button><button type="button" id="esp-importar">Importar pendências</button><input type="file" id="esp-importar-arq" accept=".json,application/json" hidden></div>
@@ -1156,24 +1154,6 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
           <pre id="esp-migra-log" class="nota-p" style="white-space:pre-wrap;margin:0"></pre>
         </div>
       </div>
-      <div class="card2">
-        <h2 style="margin:0">1. Backup completo</h2>
-        <div class="bar-acoes"><button type="button" id="bk-json" class="primary">Baixar tudo (JSON)</button></div>
-        <p class="nota-p">Todos os meses, recorrências, parcelamentos, categorias, metas e histórico. Serve para restaurar e para a migração futura.</p>
-      </div>
-      <div class="card2">
-        <h2 style="margin:0">2. Lançamentos para abrir no Excel</h2>
-        <div class="bar-acoes"><select id="bk-ano" aria-label="Ano"></select><button type="button" id="bk-csv">Baixar lançamentos (CSV)</button></div>
-        <p class="nota-p">Abre direto no Excel, com acentos e vírgula decimal. Lançamentos excluídos aparecem como Excluído.</p>
-      </div>
-      <div class="card2">
-        <h2 style="margin:0">3. Histórico de alterações</h2>
-        <div class="bar-acoes"><button type="button" id="bk-hist">Baixar histórico (CSV)</button></div>
-        <p class="nota-p">Todas as alterações registradas, da mais antiga à mais nova.</p>
-      </div>
-      <p id="bk-prog" class="prog" role="status" hidden></p>
-      <div id="bk-conf" class="card2" hidden></div>
-      <p class="nota-p">A data do último backup fica só neste aparelho. Guarde os arquivos fora do OneDrive da empresa.</p>
     </div>
   </section>
   <section id="v-hist" aria-label="Histórico" hidden>
@@ -6398,7 +6378,7 @@ if(window.claude&&window.claude.use){
     db=espEmbrulha(d);espInicia();
     db.doc('config/categorias').onSnapshot(function(s){state.cats=s.exists?(s.data().itens||[]):[];ajustaGrupos();preencheSelects();render();agendaView()},function(e){aviso('Não consegui ler as categorias. '+err(e))});
     db.doc('config/pagamentos').onSnapshot(function(s){state.pags=s.exists?(s.data().itens||[]):[];CALCV++;preencheSelects();render();agendaView()},function(e){aviso('Não consegui ler as formas de pagamento. '+err(e))});
-    garanteJanela();assinaMes();assinaFixos();aba(state.aba);setTimeout(function(){var tx=avisoBackup();if(tx&&$('aviso').hidden)aviso(tx)},1500);
+    garanteJanela();assinaMes();assinaFixos();aba(state.aba);
   },function(){semBanco()});
 }else semBanco();
 })();
