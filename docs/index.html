@@ -1064,7 +1064,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   </section>
 
   <section id="v-reservas" aria-label="Reservas" hidden>
-    <div class="tit"><div><h1>Reservas</h1><p class="sub">Dinheiro com liquidez e investimentos</p></div><div class="tit-r"><div class="bar periodo" data-periodo="ano"></div><span data-sino></span></div></div>
+    <div class="tit tc tcp tcd"><div class="tc-m"><svg class="folha logo-q" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="6" fill="#0B4F45"/><rect x="10" y="26" width="24" height="8" rx="2" fill="#16A36A"/><rect x="12" y="18" width="20" height="7" rx="2" fill="#3fc79a"/><rect x="14" y="10" width="16" height="7" rx="2" fill="#E9A23B"/></svg><div><h1>Reservas</h1><p class="tc-s">Dinheiro guardado e investido</p></div></div><div class="tit-r"><span data-sino></span><div class="bar periodo" data-periodo="ano"></div></div></div>
     <div id="reservas" style="display:grid;gap:16px;margin-top:14px"></div>
   </section>
 
@@ -2000,6 +2000,44 @@ details.rq .nota-p{margin:6px 0 0}
 .pcx-sc.on u{color:#1d2329;font-weight:700}
 .pcx-selt{font-size:13px;color:#3B4750;margin:8px 0 0;line-height:1.45}.pcx-selt b{color:#1d2329}
 :root[data-theme="dark"] .pcx-k{background:var(--bg)}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pcx-k{background:var(--bg)}}
+
+/* ===== Reservas ===== */
+#reservas>.rz{margin-bottom:0}
+.rz-lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:#5B6770;margin:2px 0 10px}
+.rz-lg span{display:inline-flex;align-items:center;gap:6px}.rz-lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.rz-lg i.ct,.rz-p i.ct{background:#16A36A}.rz-lg i.iv,.rz-p i.iv{background:#E9A23B}.rz-lg i.fu{background:#16A36A;opacity:.35}
+.rz-g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;align-items:end;height:150px}
+.rz-c{all:unset;box-sizing:border-box;display:grid;grid-template-rows:1fr auto;height:100%;gap:6px;cursor:pointer;min-width:0;text-align:center}
+.rz-c:focus-visible{outline:2px solid var(--vd);outline-offset:2px;border-radius:6px}
+.rz-w{display:flex;flex-direction:column;min-height:0}
+.rz-up{flex:1;display:flex;align-items:flex-end;min-height:0}
+.rz-dn{border-top:1px solid #C9D2CF;display:flex;align-items:flex-start;min-height:0}
+.rz-n{width:100%;background:#E0675A;border-radius:2px 2px 6px 6px;opacity:.55}.rz-c.on .rz-n{opacity:1}.rz-c.fut .rz-n{opacity:.25}
+.rz-lg i.ng{background:#E0675A}
+.rz-p{width:100%;display:flex;flex-direction:column;border-radius:6px 6px 2px 2px;overflow:hidden;min-height:0;opacity:.55;transition:opacity .15s}
+.rz-p i{display:block;min-height:2px}
+.rz-c.on .rz-p{opacity:1}.rz-c.fut .rz-p{opacity:.25}.rz-c.fut.on .rz-p{opacity:.5}
+.rz-c u{text-decoration:none;font-size:11.5px;color:#5B6770}.rz-c.on u{color:#1d2329;font-weight:800}
+.rz-sel{margin:12px 0 0;font-size:14px;line-height:1.45;color:#3B4750}.rz-sel b{color:#1d2329}
+.rz-pct{font-size:12.5px;color:#5B6770;background:#F4F7F6;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.rz-mres{display:flex;align-items:baseline;gap:6px}.rz-mres b{font-size:24px;font-weight:800;color:#1d2329}.rz-mres span{font-size:14px;color:#3B4750}
+.rz-bar{height:10px;border-radius:99px;background:#EEF2F1;overflow:hidden;margin:10px 0 6px}.rz-bar i{display:block;height:100%;background:#E9A23B;border-radius:99px}.rz-bar i.ok{background:#16A36A}
+.rz-msub{margin:0 0 14px;font-size:13px;color:#5B6770}
+.rz-mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media (min-width:900px){.rz-mg{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.rz-m{background:#F4F7F6;border-radius:12px;padding:8px 10px;display:grid;gap:2px;min-width:0}
+.rz-m span{font-size:11.5px;color:#5B6770}.rz-m b{font-size:14px;color:#1d2329;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rz-mb{height:4px;border-radius:9px;background:rgba(0,0,0,.07);overflow:hidden;margin-top:4px}.rz-mb i{display:block;height:100%;border-radius:9px;background:#8A97A3}
+.rz-m.ok{background:#E6F4EC}.rz-m.ok .rz-mb i{background:#16A36A}
+.rz-m.no{background:#FDF1E4}.rz-m.no .rz-mb i{background:#E9A23B}.rz-m.no b{color:#B5651D}
+.rz-m.fut,.rz-m.nd{opacity:.6}
+.rz-l{display:grid}.rz-i{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid #EEF2F1}
+.rz-i:first-child{border-top:0}.rz-l:not(.tudo) .rz-i.mais{display:none}
+.rz-d{font-size:12.5px;color:#5B6770;font-variant-numeric:tabular-nums;background:#F4F7F6;border-radius:8px;padding:4px 7px}
+.rz-i b{display:block;font-size:14.5px;color:#1d2329;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rz-i small{font-size:12px;color:#5B6770}
+.rz-i strong{font-size:14.5px;color:#1d2329;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rz-vt{all:unset;cursor:pointer;display:block;margin:6px auto 0;font-size:14px;font-weight:700;color:var(--vd);padding:6px 10px}
+:root[data-theme="dark"] .rz-m,:root[data-theme="dark"] .rz-d,:root[data-theme="dark"] .rz-pct,:root[data-theme="dark"] .rz-bar{background:var(--bg)}
+:root[data-theme="dark"] .rz-m b,:root[data-theme="dark"] .rz-i b,:root[data-theme="dark"] .rz-i strong,:root[data-theme="dark"] .rz-mres b,:root[data-theme="dark"] .rz-sel b,:root[data-theme="dark"] .rz-c.on u{color:var(--fg)}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5336,11 +5374,61 @@ function desenhaReservas(){
   var S=serieAno(per.ano,false);
   if(S.every(function(s){return !s.tem})){cont.append(h('p',{class:'vazio',text:'Carregando…'}));return}
   var ref=S.filter(function(s){return s.atual})[0]||S.filter(function(s){return !s.futuro&&s.tem}).pop()||S[0];
-  cont.append(h('div',{class:'tot3'},h('div',null,h('small',{text:'Em conta (Reservas) · '+ref.mes}),h('b',{text:fmtR(ref.reserva)})),h('div',null,h('small',{text:'Investido no ano'}),h('b',{text:fmtR(ref.invAc)})),h('div',null,h('small',{text:'Meta de Sobras do ano'}),h('b',{text:fmtR(S.reduce(function(a,s){return a+s.meta},0))}))));
-  var c=card2('','Planejada',null,'alvo');
-  c.append(h('p',{class:'nota-p',text:'Esta aba vai reunir os investimentos lançados, a meta de Sobras e a evolução das Reservas ao longo dos anos. Hoje só há os números acima; o histórico de investimentos entra quando você começar a lançá-los.'}));
-  cont.append(c);
+  var ab=aberturaAno(per.ano)||0,feitos=S.filter(function(s){return s.tem&&!s.futuro&&s.i<=ref.i});
+  var sobraAno=feitos.reduce(function(a,s){return a+s.saldo},0),cresc=ref.reserva-ab;
+  /* 1. resumo: quanto há em conta no mês de referência, quanto cresceu no ano, investido e sobra */
+  cont.append(h('section',{class:'hz cz rz'},
+    h('div',{class:'hz-l'},h('span',{class:'hz-r',text:'Em conta · '+MESES[ref.i].toLowerCase()}),h('b',{class:'hz-v',text:fmtS0(ref.reserva),title:fmtR(ref.reserva)}),
+      !ab?h('span',{class:'hz-c',text:'Sobra do ano menos o que foi investido'}):cresc===0?h('span',{class:'hz-c',text:'Igual ao começo do ano'}):h('span',{class:'hz-c'},h('i',{class:cresc>0?'up':'dn'},ico(cresc>0?'up':'down'),fmtR0(Math.abs(cresc))),' desde o começo do ano')),
+    h('div',{class:'hz-d cz-d'},
+      h('div',null,h('span',{class:'hz-r',text:'Investido no ano'}),h('b',{text:fmtR0(ref.invAc),title:fmtR(ref.invAc)})),
+      h('div',null,h('span',{class:'hz-r',text:'Sobra no ano'}),h('b',{text:fmtS0(sobraAno),title:fmtR(sobraAno)})))));
+  /* 2. evolução: coluna por mês = em conta + investido no ano (acumulado); toque mostra o mês */
+  var ev=card2('rz-ev','Evolução no ano',null,'barras');
+  /* barra acima da linha = em conta + investido; abaixo (vermelho) = conta negativa */
+  var mx=Math.max.apply(null,S.map(function(s){return Math.max(0,s.reserva)+s.invAc}).concat([1])),mn=Math.max.apply(null,S.map(function(s){return s.tem?Math.max(0,-s.reserva):0}).concat([0])),fr=mn/(mx+mn);
+  var gr=h('div',{class:'rz-g'}),info=h('p',{class:'rz-sel',role:'status'}),cols=[];
+  function mostra(k){var s=S[k];cols.forEach(function(c,j){c.classList.toggle('on',j===k)});info.textContent='';
+    if(!s.tem){info.append(h('b',{text:MESES[k]+': '}),'sem dados');return}
+    info.append(h('b',{text:MESES[k]+(s.futuro?' (estimado)':'')+': '}),'em conta '+fmtS(s.reserva)+' · investido no ano '+fmtR(s.invAc)+' · sobra do mês '+fmtN(s.saldo))}
+  S.forEach(function(s,k){var c=h('button',{type:'button',class:'rz-c'+(s.futuro?' fut':'')+(s.tem?'':' nd'),'aria-label':MESES[k]+': em conta '+fmtR(s.reserva)}),
+      pil=h('div',{class:'rz-p',style:'height:'+(s.tem?(Math.max(0,s.reserva)+s.invAc)/mx*100:0)+'%'}),ng=h('div',{class:'rz-n',style:'height:'+(s.tem&&s.reserva<0&&mn>0?-s.reserva/mn*100:0)+'%'});
+    if(s.tem){if(s.invAc>0)pil.append(h('i',{class:'iv',style:'flex:'+s.invAc}));if(s.reserva>0)pil.append(h('i',{class:'ct',style:'flex:'+s.reserva}))}
+    c.append(h('div',{class:'rz-w'},h('div',{class:'rz-up'},pil),mn>0?h('div',{class:'rz-dn',style:'flex:0 0 '+(fr*100)+'%'},ng):null),h('u',{text:MES3[k].toLowerCase()}));
+    c.addEventListener('click',function(){mostra(k)});cols.push(c);gr.append(c)});
+  ev.append(h('div',{class:'rz-lg'},h('span',null,h('i',{class:'ct'}),'Em conta'),h('span',null,h('i',{class:'iv'}),'Investido no ano'),mn>0?h('span',null,h('i',{class:'ng'}),'Conta negativa'):null,h('span',null,h('i',{class:'fu'}),'Estimado')),gr,info);
+  mostra(ref.i);cont.append(ev);
+  /* 3. meta de Sobras: mês a mês, sobra × meta */
+  var metas=W.metas[per.ano],pct=metas&&metas.investimento!=null?+metas.investimento:null;
+  var mt=card2('rz-mt','Meta de Sobras',pct!=null?h('span',{class:'rz-pct',text:String(pct).replace('.',',')+'% da receita'}):null,'alvo');
+  if(pct==null){mt.append(h('p',{class:'nota-p',text:'Sem meta de Sobras para '+per.ano+'. Defina em Mais › Metas quanto da receita você quer guardar por mês.'}))}
+  else{
+    var comM=feitos.filter(function(s){return s.meta>0}),bat=comM.filter(function(s){return s.ok}).length,mSum=comM.reduce(function(a,s){return a+s.meta},0),sSum=comM.reduce(function(a,s){return a+s.saldo},0);
+    var pr=mSum>0?Math.max(0,Math.min(100,sSum/mSum*100)):0;
+    mt.append(h('div',{class:'rz-mres'},h('b',{text:bat+' de '+comM.length}),h('span',{text:(comM.length===1?' mês bateu':' meses bateram')+' a meta'})),
+      h('div',{class:'rz-bar'},h('i',{class:sSum>=mSum?'ok':'',style:'width:'+pr+'%'})),
+      h('p',{class:'rz-msub',text:'Sobrou '+fmtR(sSum)+' de '+fmtR(mSum)+' previstos até '+MESES[ref.i].toLowerCase()+'.'}));
+    var gm=h('div',{class:'rz-mg'});
+    S.forEach(function(s,k){var vazio=!s.tem||(s.rec===0&&s.des===0&&s.inv===0),st=vazio?'nd':s.futuro||s.i>ref.i?'fut':s.meta<=0?'nd':s.ok?'ok':'no';
+      var f=s.meta>0?Math.max(0,Math.min(100,s.saldo/s.meta*100)):0;
+      gm.append(h('div',{class:'rz-m '+st,title:MESES[k]+': sobra '+fmtN(s.saldo)+(s.meta>0?' · meta '+fmtR(s.meta):'')},
+        h('span',{text:MES3[k].toLowerCase()}),h('b',{text:vazio?'—':fmtK(s.saldo)}),h('div',{class:'rz-mb'},h('i',{style:'width:'+(st==='nd'?0:f)+'%'}))))});
+    mt.append(gm);
+  }
+  cont.append(mt);
+  /* 4. investimentos lançados no ano */
+  var iv=card2('rz-iv','Investimentos lançados',null,'carteira'),its=[];
+  mesesAno(per.ano).forEach(function(m){(W.docs[m]||[]).forEach(function(d){if(!d.excluido_em&&d.tipo==='investimento'&&d.realizado_c!=null)its.push(d)})});
+  its.sort(function(a,b){return (b.data||'')<(a.data||'')?-1:1});
+  if(!its.length)iv.append(h('p',{class:'nota-p',text:'Nenhum investimento lançado em '+per.ano+'. Lance em Contas com o tipo Investimento.'}));
+  else{var ul=h('div',{class:'rz-l'});its.forEach(function(d,k){ul.append(h('div',{class:'rz-i'+(k>=6?' mais':'')},h('span',{class:'rz-d',text:dataBr(d.data).slice(0,5)}),
+      h('div',null,h('b',{text:d.descricao||nomeCat(d.categoria)}),h('small',{text:nomeCat(d.categoria)+' · '+nomePag(d.pagamento)})),h('strong',{text:fmtR(d.realizado_c)})))});
+    iv.append(ul);
+    if(its.length>6){var bt=h('button',{type:'button',class:'rz-vt',text:'Ver todos ('+its.length+')'});bt.addEventListener('click',function(){ul.classList.toggle('tudo');bt.textContent=ul.classList.contains('tudo')?'Mostrar menos':'Ver todos ('+its.length+')'});iv.append(bt)}}
+  cont.append(iv);
 }
+function fmtK(c){var r=c/100,a=Math.abs(r),t=a>=1000?(a/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':String(Math.round(a));return (r<0?'−':'')+t}
+function fmtS0(c){return (c<0?'−':'')+fmtR0(Math.abs(c))}
 
 /* ===== v4: Contas (compromissos e fluxo de caixa) ===== */
 function contaRow(it){
