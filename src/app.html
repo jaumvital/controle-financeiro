@@ -4863,8 +4863,8 @@ function desenhaProj(){
   box.append(h('p',{class:'nota-p',text:'Receita e despesa vêm dos seus lançamentos (realizado ou previsto), pelo mesmo cálculo da aba Contas. * Mês com estimativa: recorrência ainda não gerada, verba padrão ou sem lançamentos. A sobra mínima é a meta de Sobras do ano sobre a receita base de '+fmtR(pcx.cfg.receita_c)+' por mês (a mesma do simulador de parcelas). Só leitura: nada é gravado.'}));
 }
 /* ===== Detalhes → Parcelas: folga para parcelar e simulador ===== */
-var pcx={root:null,cfg:{receita_c:1490000},cfgLido:false,fixos:null,docs:{},carregado:0,busy:false,erro:null};
-function pcxMeses(n){var a=[],m=ymDe(hojeD);for(var i=0;i<n;i++){a.push(m);m=somaMes(m,1)}return a}
+var pcx={base:null,root:null,cfg:{receita_c:1490000},cfgLido:false,fixos:null,docs:{},carregado:0,busy:false,erro:null};
+function pcxMeses(n){var a=[],m=pcx.base||ymDe(hojeD);for(var i=0;i<n;i++){a.push(m);m=somaMes(m,1)}return a}
 function mesCurto(ym){return mabrev(ym)+'/'+ym.slice(2,4)}
 function fmtN(c){return (c<0?'−':'')+brl(Math.abs(c))}
 function pcxMetaSobra(ym){var a=+ym.slice(0,4),m=W.metas[a],tem=!!m&&m.investimento!=null,p=tem?+m.investimento:0;return{p:p,tem:tem,c:Math.round(pcx.cfg.receita_c*p/100)}}
@@ -4884,7 +4884,7 @@ function pcxDet(ym){
 }
 function pcxFolga(ym){return pcxDet(ym).folga}
 async function pcxCarrega(){
-  if(!db||pcx.busy)return;if(pcx.fixos&&Date.now()-pcx.carregado<30000)return;
+  if(!db||pcx.busy)return;var base=pcx.base;if(pcx.fixos&&Date.now()-pcx.carregado<30000&&pcxMeses(14).every(function(m){return pcx.docs[m]!==undefined}))return;
   pcx.busy=true;pcx.erro=null;
   try{
     if(!pcx.cfgLido){pcx.cfgLido=true;db.doc('config/parcelas').onSnapshot(function(s){if(s.exists){var d=s.data();if(typeof d.receita_c==='number')pcx.cfg.receita_c=d.receita_c}pcxCfgNaTela();atualizaParcelas()},function(){})}
@@ -4894,6 +4894,7 @@ async function pcxCarrega(){
   }catch(e){pcx.erro='Não consegui ler os dados. '+err(e)}
   finally{pcx.busy=false}
   atualizaParcelas();
+  if(pcx.base!==base)pcxCarrega(); /* o mês mudou durante a leitura */
 }
 function pcxCfgNaTela(){
   if(!pcx.root)return;[['pcx-rec','receita_c']].forEach(function(p){var el=$(p[0]);if(el&&document.activeElement!==el)el.value=moneyInput(pcx.cfg[p[1]])});
@@ -4986,6 +4987,8 @@ function pcxFit(){
   })});
 }
 window.addEventListener('resize',function(){if(pcx.root)pcxFit()});
+/* a primeira parcela pode começar no mês seguinte ao mês escolhido no topo */
+function pcxOpcoesIni(sel){var v=sel.value;sel.textContent='';pcxMeses(14).slice(1).forEach(function(m){sel.append(h('option',{value:m,text:rotuloMes(m).toLowerCase()}))});if(v&&[].some.call(sel.options,function(o){return o.value===v}))sel.value=v}
 function pcxSimula(){
   var out=$('pcx-res');if(!out||!pcx.fixos)return;out.textContent='';
   var t=parseMoney($('pcx-total').value),n=parseInt($('pcx-n').value,10),ini=$('pcx-ini').value;
@@ -5025,7 +5028,7 @@ function montaParcelas(){
   var l=card2('','Suas parcelas',null,'lista');l.append(h('div',{id:'pcx-lista',class:'pcx-ls'}));r.append(l);
   /* 3. simulador enxuto */
   var sm=card2('','Cabe mais uma?',null,'carteira');
-  var sel=h('select',{id:'pcx-ini','aria-label':'Primeira parcela'});pcxMeses(14).slice(1).forEach(function(m){sel.append(h('option',{value:m,text:rotuloMes(m).toLowerCase()}))});
+  var sel=h('select',{id:'pcx-ini','aria-label':'Primeira parcela'});pcxOpcoesIni(sel);
   var tot=h('input',{id:'pcx-total',type:'text',inputmode:'decimal',autocomplete:'off',placeholder:'0,00','aria-label':'Valor total'}),nn=h('input',{id:'pcx-n',type:'text',inputmode:'numeric',autocomplete:'off',value:'10','aria-label':'Número de parcelas'});
   [tot,nn].forEach(function(x){x.addEventListener('input',pcxSimula)});pcxMoedaBlur(tot);sel.addEventListener('change',pcxSimula);
   sm.append(h('div',{class:'campos pcx-cs'},h('label',{for:'pcx-total',class:'larga'},'Valor total da compra (R$)',tot),h('label',{for:'pcx-n'},'Parcelas',nn),h('label',{for:'pcx-ini'},'Primeira parcela',sel)),h('div',{id:'pcx-res',class:'pcx-res'}));
@@ -5319,7 +5322,7 @@ function desenhaDetalhes(){
   seg.classList.add('cz-seg','dz-seg');cont.append(seg);
   if(vista==='grupos')cont.append(blocoGrupos(A,{titulo:'Gastos por grupo',rot:'no mês',ym:ym,prev:temPrev?agregaMeses([prevYm]):null,prevYm:prevYm}));
   else if(vista==='pag')cont.append(blocoCarteira(ym,VP));
-  else if(vista==='parc'){if(!pcx.root)montaParcelas();cont.append(pcx.root);pcxCfgNaTela();pcxCarrega();atualizaParcelas()}
+  else if(vista==='parc'){var mudou=pcx.base!==ym;pcx.base=ym;if(!pcx.root)montaParcelas();cont.append(pcx.root);if(mudou){pcxOpcoesIni($('pcx-ini'));pcxSimula()}pcxCfgNaTela();pcxCarrega();atualizaParcelas()}
   else cont.append(blocoFaturas(ym));
 }
 function desenhaReservas(){
