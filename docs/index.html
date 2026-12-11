@@ -2109,6 +2109,7 @@ details.rq .nota-p{margin:6px 0 0}
 .p-pl input{text-align:right}
 :root[data-theme="dark"] .p-prev{background:var(--bg)}:root[data-theme="dark"] .p-pl b{color:var(--fg)}
 .p-soma{margin:2px 0 0;font-size:12.5px;color:#5B6770}.p-soma.dif{color:#B5651D;font-weight:700}
+.p-pls{display:grid;gap:8px;max-height:min(40vh,260px);overflow:auto;margin:0 -4px;padding:0 4px}.p-pl small{font-variant-numeric:tabular-nums}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5634,23 +5635,23 @@ function pPrevistas(it,somaAuto){
   var pv=(it&&it.compras||[]).filter(function(x){return x.realizado_c==null&&!compraFeita(x)});
   $('p-vrot').textContent='Total da fatura (R$)';box.hidden=!pv.length;if(!pv.length)return;
   var feitas=(it.compras||[]).filter(function(x){return pv.indexOf(x)<0}).reduce(function(a,x){return a+valCompra(x)},0),manual=false;
-  box.append(h('div',{class:'p-pt',text:pv.length===1?'Conta prevista':'Contas previstas'}));
+  box.append(h('div',{class:'p-pt',text:pv.length===1?'Confirme o valor':'Confirme os valores ('+pv.length+')'}));var lst=h('div',{class:'p-pls'});box.append(lst);
   pv.forEach(function(x){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
     state.pagando.prev.push({d:x,inp:inp});
     /* o campo de valor é formatado por um ouvinte no documento, que roda depois deste: lê o valor já formatado */
     inp.addEventListener('input',function(){setTimeout(function(){if(!somaAuto||manual)return;var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});$('p-valor').value=moneyInput(t);conf()},0)});
-    box.append(h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',{text:nomeCat(x.categoria)+' · previsto '+fmtR(x.previsto_c||0)})),inp))});
+    lst.append(h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',{text:dataBr(x.data).slice(0,5)})),inp))});
   var soma=h('p',{class:'p-soma'});box.append(soma);
   function conf(){var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});var tv=parseMoney($('p-valor').value),dif=(tv.erro||tv.vazio)?0:tv.c-t;
-    soma.textContent='Compras já feitas '+fmtR(feitas)+' + previstas = '+fmtR(t)+(Math.abs(dif)>=100?' · o total digitado está '+fmtR(Math.abs(dif))+(dif>0?' acima':' abaixo'):'');soma.classList.toggle('dif',Math.abs(dif)>=100)}
+    var dv=Math.abs(dif)>=100;soma.textContent=dv?'Total diferente da soma das compras ('+fmtR(t)+')':'+ compras já feitas: '+fmtR(feitas);soma.classList.toggle('dif',dv)}
   state.pagando.prev.forEach(function(q){q.inp.addEventListener('input',function(){setTimeout(conf,0)})});
   $('p-valor').oninput=function(){manual=true;setTimeout(conf,0)};conf();
 }
 function abrirPagarFatura(it){
   state.pagando={d:null,virt:it};$('p-erro').hidden=true;
   var cm=it.data.slice(0,7),pn=(W.docs[cm]||[]).filter(function(x){return !x.excluido_em&&!x.e_fatura&&x.pagamento===it.pag&&x.tipo!=='receita'&&!compraFeita(x)}).length;
-  $('p-titulo').textContent='Registrar pagamento';
-  $('p-desc').textContent='Fatura '+nomePag(it.pag)+' · soma das compras '+fmtR(it.w)+'.'+(pn?' Confirme o valor de cada conta prevista; o total da fatura acompanha. Se o banco cobrou outro total, corrija no fim.':' Se o banco cobrou outro valor, corrija abaixo.');
+  $('p-titulo').textContent='Pagar fatura '+nomeCartao(it.pag);
+  $('p-desc').textContent=pn?'':'Soma das compras: '+fmtR(it.w)+'. Corrija se o banco cobrou outro valor.';$('p-desc').hidden=!!pn;
   $('p-valor').value=moneyInput(it.w);$('p-data').value=hojeStr();pPrevistas(it,true);
   $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
 }
@@ -5659,7 +5660,9 @@ function abrirPagar(d,it){
   var rec=d.tipo==='receita';
   $('p-titulo').textContent=rec?'Registrar recebimento':'Registrar pagamento';
   var val=it&&it.w!=null?it.w:(d.previsto_c||0);
-  $('p-desc').textContent=d.descricao+(d.e_fatura&&it&&it.compras?' · soma das compras '+fmtR(it.compras.reduce(function(t,x){return t+valCompra(x)},0)):' · previsto '+fmtR(d.previsto_c||0));
+  $('p-desc').hidden=false;$('p-desc').textContent=d.descricao+' · previsto '+fmtR(d.previsto_c||0);
+  if(d.e_fatura&&it&&it.compras){$('p-titulo').textContent='Pagar '+(d.descricao||'fatura').replace(/^Fatura/,'fatura');var npv=it.compras.filter(function(x){return x.realizado_c==null&&!compraFeita(x)}).length;
+    $('p-desc').textContent=npv?'':'Soma das compras: '+fmtR(it.compras.reduce(function(t,x){return t+valCompra(x)},0))+'.';$('p-desc').hidden=!!npv}
   $('p-valor').value=moneyInput(val);$('p-data').value=hojeStr();$('p-valor').oninput=null;$('p-vrot').textContent='Valor (R$)';
   if(d.e_fatura&&it&&it.compras)pPrevistas(it,d.realizado_c==null&&!(d.previsto_c>0));else{$('p-prev').hidden=true;$('p-prev').textContent='';state.pagando.prev=[]}
   $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
