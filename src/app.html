@@ -2095,6 +2095,11 @@ details.rq .nota-p{margin:6px 0 0}
 :root[data-theme="dark"] .ipc-k:not(.sd),:root[data-theme="dark"] .ipc-det{background:var(--surface)}
 :root[data-theme="dark"] .ipc-kv:not(.neg),:root[data-theme="dark"] .ipc-ai b,:root[data-theme="dark"] .ipc-ai>span,:root[data-theme="dark"] .ipc-gn,:root[data-theme="dark"] .ipc-g>b,:root[data-theme="dark"] .ipc-ti b,:root[data-theme="dark"] .ipc-ti>span{color:var(--fg)}
 .ipc-at,.ipc-tp,.ipc-gr{gap:0!important}.ipc-at>.hd,.ipc-tp>.hd,.ipc-gr>.hd{margin-bottom:8px}
+
+.c-comp .c-ci{cursor:pointer;border-radius:6px}.c-comp .c-ci:hover{background:rgba(0,0,0,.035)}
+.c-pv{font-style:normal;font-size:11px;font-weight:700;color:#8A5A12;background:#FBEFD9;border-radius:99px;padding:1px 7px;margin-left:6px}
+.c-cn{display:flex;align-items:center;gap:6px;min-width:0}.c-cn>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c-cn .c-pv{flex:none;margin-left:0}
+.c-comp .c-ci{align-items:center}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -3134,12 +3139,13 @@ function compraFeita(d){return d.realizado_c!=null||d.tipo==='parcelada'||(d.tip
 function itensDoMes(ym){return memoMes('itens',docsDe(ym),ym,function(){return itensDoMes0(ym)})}
 function itensDoMes0(ym){
   var docs=docsDe(ym).filter(function(d){return !d.excluido_em}),c=calcula(docsDe(ym),ym),hoje=hojeStr(),out=[],comprasPor={},usadas={};
-  /* compra de cartão "feita" (realizada, parcela ou assinatura) entra na fatura; a prevista aparece como linha própria, para confirmar o valor */
-  docs.forEach(function(d){if(d.tipo!=='receita'&&d.tipo!=='investimento'&&pagCredito(d.pagamento)&&!d.e_fatura&&compraFeita(d))(comprasPor[d.pagamento]=comprasPor[d.pagamento]||[]).push(d)});
+  /* toda compra no cartão de crédito (feita ou prevista) fica dentro da fatura do cartão: é ela que se paga.
+     A prevista aparece marcada dentro da fatura, com o botão para confirmar o valor. */
+  docs.forEach(function(d){if(d.tipo!=='receita'&&d.tipo!=='investimento'&&pagCredito(d.pagamento)&&!d.e_fatura)(comprasPor[d.pagamento]=comprasPor[d.pagamento]||[]).push(d)});
   docs.forEach(function(d){
     if(d.tipo==='investimento')return;
     if(d.tipo==='receita'){out.push({d:d,kind:'rec',data:d.data,w:c.valor[d.id]||0,pago:d.realizado_c!=null});return}
-    if(pagCredito(d.pagamento)&&!d.e_fatura&&compraFeita(d))return;
+    if(pagCredito(d.pagamento)&&!d.e_fatura)return;
     if(d.e_fatura&&pagCredito(d.pagamento)){
       var cp=comprasPor[d.pagamento]||[],soma=cp.reduce(function(a,x){return a+valCompra(x)},0),pg=d.realizado_c!=null&&!!d.pago_em;usadas[d.pagamento]=1;
       out.push({d:d,kind:'fat',data:d.data,compras:cp,w:d.realizado_c!=null?d.realizado_c:((d.previsto_c||0)>0?d.previsto_c:soma),pago:pg});return;
@@ -4209,7 +4215,9 @@ function rowDeItem(it,hoje){
   if(!it.pago&&it.data<hoje&&!it.virtual&&!rec)tags.push(['atrasada','atr']);
   var sub=d?((rec?'Receita':nomeCat(d.categoria))+(d.pagamento?' · '+nomePag(d.pagamento):'')):('Soma das compras · '+nomePag(it.pag));
   /* fatura: o nome já diz o cartão; as etiquetas "Fatura" e "em aberto" saem da linha do nome e a situação vai para o subtítulo */
-  if(fatura){tags=tags.filter(function(t){return t[0]!=='Fatura'&&t[0]!=='em aberto'});sub='Fatura '+(it.pago?'paga':it.virtual?'estimada pela soma das compras':(d&&d.realizado_c!=null?'em aberto':'prevista'))}
+  if(fatura){tags=tags.filter(function(t){return t[0]!=='Fatura'&&t[0]!=='em aberto'});sub='Fatura '+(it.pago?'paga':it.virtual?'estimada pela soma das compras':(d&&d.realizado_c!=null?'em aberto':'prevista'));
+    var nC=(it.compras||[]).length,nP=(it.compras||[]).filter(function(x){return x.realizado_c==null&&!compraFeita(x)}).length;
+    if(nC)sub+=' · '+nC+(nC===1?' compra':' compras')+(nP?' ('+nP+(nP===1?' prevista':' previstas')+')':'');}
   var o={grp:d?d.enquadramento:null,pag:d?d.pagamento:it.pag,id:d?d.id:'v_'+it.pag,nome:d?d.descricao:'Fatura '+nomeCartao(it.pag),tags:tags,valor:it.w,rec:rec,pago:it.pago,sub:sub,noCheck:d?(it.virtual||it.parcela):!!it.pago,
     onCheck:function(){if(!d)abrirPagarFatura(it);else if(it.pago)abrirDesfaz(d);else abrirPagar(d,it)}};
   function lancaFat(){abrirNovo({desc:'Fatura '+nomePag(it.pag),pag:it.pag,data:it.data,cat:'credito_sem_detalhe',prev:true,sem:true})}
@@ -4224,7 +4232,10 @@ function rowDeItem(it,hoje){
       var l=mg[g[0]];if(!l.length)return;
       l.sort(function(a,b){return valCompra(b)-valCompra(a)});
       ex.append(h('div',{class:'c-gh'},h('span',{text:g[1]}),h('span',{text:fmtR(l.reduce(function(a,x){return a+valCompra(x)},0))})));
-      l.forEach(function(x){ex.append(h('div',null,h('span',{text:dataBr(x.data).slice(0,5)+' '+x.descricao+(x.tipo==='parcelada'&&x.parcela_n?' · '+x.parcela_n+'/'+x.parcela_total:'')}),h('span',{text:brl(valCompra(x))})))});
+      l.forEach(function(x){var pv=x.realizado_c==null&&!compraFeita(x),pn=x.tipo==='parcelada'&&x.parcela_n&&(x.descricao||'').indexOf(x.parcela_n+'/')<0?' · '+x.parcela_n+'/'+x.parcela_total:'';
+        var nm=h('span',{class:'c-cn'},h('span',{text:dataBr(x.data).slice(0,5)+' '+x.descricao+pn}),pv?h('em',{class:'c-pv',text:'prevista · confirmar'}):null);
+        var row=h('div',{class:'c-ci'+(pv?' pv':''),role:'button',tabindex:'0','aria-label':(pv?'Confirmar o valor de ':'Editar ')+x.descricao},nm,h('span',{text:brl(valCompra(x))}));
+        row.addEventListener('click',function(ev){ev.stopPropagation();if(pv)abrirPagar(x,null);else abrirForm(x)});ex.append(row)});
     });
     o.extra=ex;
   }
