@@ -2041,6 +2041,12 @@ details.rq .nota-p{margin:6px 0 0}
 .tit.tsub .t-ic svg{width:22px;height:22px}
 .tit.tc h1::before{display:none!important}
 #v-mapa input[type=file]{max-width:100%;min-width:0;box-sizing:border-box}#mapa-corpo>*{min-width:0}#mapa-corpo .bar-acoes{flex-wrap:wrap;min-width:0}#mapa-corpo .nota-p{overflow-wrap:anywhere}
+
+/* ===== Início no computador: mês + ano na mesma tela ===== */
+@media (min-width:1100px){#v-inicio .tit-r>[data-vista]{display:none!important}}
+.ini-ano-t{display:flex;align-items:baseline;gap:12px;margin:18px 2px -4px;padding-top:18px;border-top:1px solid #DCE5E1}
+.ini-ano-t h2{margin:0;font-size:22px;font-weight:800;color:var(--vd)}.ini-ano-t span{font-size:14px;color:#5B6770}
+.ini-ano{display:grid;gap:16px}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -2863,7 +2869,7 @@ function desenhaView(){
   if(typeof cfAbreEspera==='function'&&cfAbreEspera()){atualizaSinos();return}
   /* ao voltar, a tela já desenhada é reaproveitada (evita piscar); qualquer mudança de dados invalida */
   if(typeof HN!=='undefined'&&HN.pop&&HN.ok[hk]){atualizaSinos();return}
-  if(a==='inicio'){if(state.vista==='ano')desenhaAnalises();else desenhaInicio()}else if(a==='contas')desenhaContas();else if(a==='detalhes')desenhaDetalhes();else if(a==='reservas')desenhaReservas();else if(a==='mais')desenhaMais();else if(a==='cart')desenhaCart();else if(a==='cats')desenhaCats();else if(a==='metas')desenhaMetas();
+  if(a==='inicio'){if(state.vista==='ano'&&!telaLarga())desenhaAnalises();else desenhaInicio()}else if(a==='contas')desenhaContas();else if(a==='detalhes')desenhaDetalhes();else if(a==='reservas')desenhaReservas();else if(a==='mais')desenhaMais();else if(a==='cart')desenhaCart();else if(a==='cats')desenhaCats();else if(a==='metas')desenhaMetas();
   atualizaSinos();
   if(typeof HN!=='undefined')HN.ok[hk]=1;
 }
@@ -3062,7 +3068,7 @@ function animaNumeros(root){
   if(ABAS.indexOf(q)<0)q='inicio';
   state.aba=q;gravaAba(q);
   try{localStorage.setItem('despesas_vista',state.vista)}catch(e){}
-  var vis=(q==='inicio'&&state.vista==='ano')?'analises':q;
+  var vis=(q==='inicio'&&state.vista==='ano'&&!telaLarga())?'analises':q;
   ABAS.forEach(function(k){$('v-'+k).hidden=(k!==vis)});
   document.querySelectorAll('[data-nav]').forEach(function(b){b.setAttribute('aria-current',b.getAttribute('data-nav')===(SUBMAIS.indexOf(q)>=0&&state.ant?NAVDE[state.ant]:NAVDE[q])?'page':'false')});
   if(q==='hist'&&db)assinaHistGlobal();if(q==='backup')desenhaBackup();if(q==='mapa')desenhaMapa();
@@ -3755,7 +3761,11 @@ function desenhaInicio(){
   dash.append(co);
   /* o que já existia e não está no layout novo fica abaixo: evolução do saldo e "olhar à frente" */
   dash.append(blocoOlhar(ym));
-  cont.append(dash);animaNumeros(cont);
+  cont.append(dash);
+  /* computador: visão compilada, o ano inteiro logo abaixo do mês (sem alternar Mês/Ano) */
+  if(telaLarga()){var cAno=h('div',{class:'ini-ano'});
+    cont.append(h('div',{class:'ini-ano-t'},h('h2',{text:'Ano de '+ano}),h('span',{text:'Resumo dos 12 meses'})),cAno);desenhaAnalises(cAno)}
+  animaNumeros(cont);
 }
 function Wdg(){return Math.max(360,Math.min(1100,(document.querySelector('.conteudo .in')||document.body).clientWidth-40))}
 
@@ -4022,9 +4032,9 @@ function mesAMesPC(S){
 /* mesmo limite do CSS (.mlist/.mtab e .gbar/.gpc trocam em 1100 px); ao cruzar o limite (girar o tablet, redimensionar a janela) a aba Ano é remontada */
 var MQ_LARGA=null;try{MQ_LARGA=window.matchMedia('(min-width:1100px)')}catch(e){}
 function telaLarga(){return MQ_LARGA?MQ_LARGA.matches:window.innerWidth>=1100}
-try{var _mqf=function(){if(state.aba==='inicio'&&state.vista==='ano')agendaView()};if(MQ_LARGA.addEventListener)MQ_LARGA.addEventListener('change',_mqf);else MQ_LARGA.addListener(_mqf)}catch(e){}
-function desenhaAnalises(){
-  var cont=$('painel');if(!cont)return;cont.textContent='';
+try{var _mqf=function(){if(state.aba==='inicio')aba('inicio')};if(MQ_LARGA.addEventListener)MQ_LARGA.addEventListener('change',_mqf);else MQ_LARGA.addListener(_mqf)}catch(e){}
+function desenhaAnalises(alvo){
+  var cont=alvo||$('painel');if(!cont)return;cont.textContent='';
   var ano=per.ano;painel.ano=ano;painel.metas=W.metas[ano]||null;
   var aj=projAjustada(),S=serieAno(ano,aj),metas=painel.metas;
   if(S.every(function(s){return !s.tem})){cont.append(h('p',{class:'vazio',text:'Carregando…'}));return}
