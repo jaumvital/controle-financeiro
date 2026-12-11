@@ -2108,6 +2108,7 @@ details.rq .nota-p{margin:6px 0 0}
 .p-pl b{display:block;font-size:15px;color:#1d2329}.p-pl small{display:block;font-size:12px;color:#5B6770}
 .p-pl input{text-align:right}
 :root[data-theme="dark"] .p-prev{background:var(--bg)}:root[data-theme="dark"] .p-pl b{color:var(--fg)}
+.p-soma{margin:2px 0 0;font-size:12.5px;color:#5B6770}.p-soma.dif{color:#B5651D;font-weight:700}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5636,9 +5637,14 @@ function pPrevistas(it,somaAuto){
   box.append(h('div',{class:'p-pt',text:pv.length===1?'Conta prevista':'Contas previstas'}));
   pv.forEach(function(x){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
     state.pagando.prev.push({d:x,inp:inp});
-    inp.addEventListener('input',function(){if(!somaAuto||manual)return;var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});$('p-valor').value=moneyInput(t)});
+    /* o campo de valor é formatado por um ouvinte no documento, que roda depois deste: lê o valor já formatado */
+    inp.addEventListener('input',function(){setTimeout(function(){if(!somaAuto||manual)return;var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});$('p-valor').value=moneyInput(t);conf()},0)});
     box.append(h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',{text:nomeCat(x.categoria)+' · previsto '+fmtR(x.previsto_c||0)})),inp))});
-  $('p-valor').oninput=function(){manual=true};
+  var soma=h('p',{class:'p-soma'});box.append(soma);
+  function conf(){var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});var tv=parseMoney($('p-valor').value),dif=(tv.erro||tv.vazio)?0:tv.c-t;
+    soma.textContent='Compras já feitas '+fmtR(feitas)+' + previstas = '+fmtR(t)+(Math.abs(dif)>=100?' · o total digitado está '+fmtR(Math.abs(dif))+(dif>0?' acima':' abaixo'):'');soma.classList.toggle('dif',Math.abs(dif)>=100)}
+  state.pagando.prev.forEach(function(q){q.inp.addEventListener('input',function(){setTimeout(conf,0)})});
+  $('p-valor').oninput=function(){manual=true;setTimeout(conf,0)};conf();
 }
 function abrirPagarFatura(it){
   state.pagando={d:null,virt:it};$('p-erro').hidden=true;
@@ -5653,7 +5659,7 @@ function abrirPagar(d,it){
   var rec=d.tipo==='receita';
   $('p-titulo').textContent=rec?'Registrar recebimento':'Registrar pagamento';
   var val=it&&it.w!=null?it.w:(d.previsto_c||0);
-  $('p-desc').textContent=d.descricao+' · previsto '+fmtR(d.previsto_c||0);
+  $('p-desc').textContent=d.descricao+(d.e_fatura&&it&&it.compras?' · soma das compras '+fmtR(it.compras.reduce(function(t,x){return t+valCompra(x)},0)):' · previsto '+fmtR(d.previsto_c||0));
   $('p-valor').value=moneyInput(val);$('p-data').value=hojeStr();$('p-valor').oninput=null;$('p-vrot').textContent='Valor (R$)';
   if(d.e_fatura&&it&&it.compras)pPrevistas(it,d.realizado_c==null&&!(d.previsto_c>0));else{$('p-prev').hidden=true;$('p-prev').textContent='';state.pagando.prev=[]}
   $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
@@ -5668,16 +5674,18 @@ async function confirmarPagar(ev){
   try{
     var agora=new Date().toISOString();
     /* primeiro as previstas da fatura viram valor confirmado; depois a fatura é paga */
-    for(var pi=0;pi<pvs.length;pi++){var pd=pvs[pi].d,pcol=pd._col||colDe(pd.competencia||pd.data.slice(0,7));
+    var confIds=[];
+    for(var pi=0;pi<pvs.length;pi++){var pd=pvs[pi].d,pcol=pd._col||colDe(pd.competencia||pd.data.slice(0,7));confIds.push(pcol+'/'+pd.id);
       await db.doc(pcol+'/'+pd.id).update({realizado_c:pvs[pi].c,pago_em:dt,atualizado_em:agora});
       var pm={realizado_c:{antes:null,depois:pvs[pi].c}};await gravaHist({quando:agora,colecao:pcol,registro:pd.id,operacao:'alteracao',mudancas:pm,resumo:resumoDe(pm)+' (confirmada no pagamento da fatura)'})}
     if(state.pagando.virt){
       var vt=state.pagando.virt,cmp=vt.data.slice(0,7),cat='credito_sem_detalhe';
-      await db.doc(colDe(cmp)+'/'+novoId()).set({data:vt.data,competencia:cmp,descricao:'Fatura '+nomePag(vt.pag),categoria:cat,pagamento:vt.pag,tipo:'variavel',enquadramento:enquadramentoDe('variavel',cat),e_fatura:true,parcela_n:null,parcela_total:null,previsto_c:0,realizado_c:p.c,pago_em:dt,observacao:null,origem:'manual',criado_em:agora,atualizado_em:agora,excluido_em:null});
+      await db.doc(colDe(cmp)+'/'+novoId()).set({data:vt.data,competencia:cmp,descricao:'Fatura '+nomePag(vt.pag),categoria:cat,pagamento:vt.pag,tipo:'variavel',enquadramento:enquadramentoDe('variavel',cat),e_fatura:true,parcela_n:null,parcela_total:null,previsto_c:0,realizado_c:p.c,pago_em:dt,observacao:null,origem:'manual',criado_em:agora,atualizado_em:agora,excluido_em:null,previstas_confirmadas:confIds.length?confIds:null});
       $('dlg-pagar').close();aviso('Fatura paga: '+fmtR(p.c)+'.');return;
     }
     var col=d._col||state.col;
-    await db.doc(col+'/'+d.id).update({realizado_c:p.c,pago_em:dt,atualizado_em:agora});
+    var up={realizado_c:p.c,pago_em:dt,atualizado_em:agora};if(confIds.length)up.previstas_confirmadas=(d.previstas_confirmadas||[]).concat(confIds);
+    await db.doc(col+'/'+d.id).update(up);
     var m={realizado_c:{antes:d.realizado_c==null?null:d.realizado_c,depois:p.c}};
     await gravaHist({quando:agora,colecao:col,registro:d.id,operacao:'alteracao',mudancas:m,resumo:resumoDe(m)+' (pago em '+dataBr(dt)+')'});
     $('dlg-pagar').close();aviso(d.tipo==='receita'?'Recebimento registrado.':'Pagamento registrado.');
@@ -5689,10 +5697,17 @@ async function confirmarDesfaz(){
   if(state.ocupado)return;var d=state.desfazendo;state.ocupado=true;$('d-ok').disabled=true;
   try{
     var agora=new Date().toISOString(),col=d._col||state.col;
-    await db.doc(col+'/'+d.id).update({realizado_c:null,pago_em:null,atualizado_em:agora});
+    /* fatura: as contas previstas confirmadas no pagamento voltam a ser previstas */
+    var volta=d.e_fatura&&d.previstas_confirmadas?d.previstas_confirmadas:[];
+    for(var vi=0;vi<volta.length;vi++){var k=volta[vi].split('/'),vc=k[0],vid=k[1],vd=(W.docs[vc.replace('lanc_','').replace('_','-')]||[]).filter(function(x){return x.id===vid})[0];
+      if(!vd||vd.excluido_em||vd.realizado_c==null)continue;
+      await db.doc(vc+'/'+vid).update({realizado_c:null,pago_em:null,atualizado_em:agora});
+      var vm={realizado_c:{antes:vd.realizado_c,depois:null}};await gravaHist({quando:agora,colecao:vc,registro:vid,operacao:'alteracao',mudancas:vm,resumo:resumoDe(vm)+' (volta a prevista ao desfazer o pagamento da fatura)'})}
+    var up2={realizado_c:null,pago_em:null,atualizado_em:agora};if(volta.length)up2.previstas_confirmadas=null;
+    await db.doc(col+'/'+d.id).update(up2);
     var m={realizado_c:{antes:d.realizado_c==null?null:d.realizado_c,depois:null}};
     await gravaHist({quando:agora,colecao:col,registro:d.id,operacao:'alteracao',mudancas:m,resumo:resumoDe(m)});
-    $('dlg-desfaz').close();aviso('Marcação removida.');
+    $('dlg-desfaz').close();aviso(volta.length?'Marcação removida. '+(volta.length===1?'A conta prevista voltou':'As contas previstas voltaram')+' a ficar em aberto.':'Marcação removida.');
   }catch(e){$('d-erro').textContent='Não consegui salvar. '+err(e);$('d-erro').hidden=false}
   finally{state.ocupado=false;$('d-ok').disabled=false}
 }
