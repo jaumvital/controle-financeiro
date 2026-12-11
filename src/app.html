@@ -1244,8 +1244,9 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   <form id="fp" novalidate>
     <h2 id="p-titulo">Registrar pagamento</h2>
     <p id="p-desc" style="margin:0 0 10px;color:var(--muted)"></p>
+    <div id="p-prev" class="p-prev" hidden></div>
     <div class="campos">
-      <label for="p-valor">Valor (R$)<input id="p-valor" type="text" inputmode="decimal" autocomplete="off"></label>
+      <label for="p-valor"><span id="p-vrot">Valor (R$)</span><input id="p-valor" type="text" inputmode="decimal" autocomplete="off"></label>
       <label for="p-data">Data<input id="p-data" type="date"></label>
     </div>
     <p id="p-erro" class="erro" hidden></p>
@@ -2100,6 +2101,13 @@ details.rq .nota-p{margin:6px 0 0}
 .c-pv{font-style:normal;font-size:11px;font-weight:700;color:#8A5A12;background:#FBEFD9;border-radius:99px;padding:1px 7px;margin-left:6px}
 .c-cn{display:flex;align-items:center;gap:6px;min-width:0}.c-cn>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c-cn .c-pv{flex:none;margin-left:0}
 .c-comp .c-ci{align-items:center}
+
+.p-prev{display:grid;gap:8px;margin:0 0 14px;padding:12px;border-radius:14px;background:#FBF4E6}
+.p-pt{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8A5A12}
+.p-pl{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:10px;align-items:center}
+.p-pl b{display:block;font-size:15px;color:#1d2329}.p-pl small{display:block;font-size:12px;color:#5B6770}
+.p-pl input{text-align:right}
+:root[data-theme="dark"] .p-prev{background:var(--bg)}:root[data-theme="dark"] .p-pl b{color:var(--fg)}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5612,13 +5620,27 @@ function desenhaContasVelha(){
     box.append(h('div',null,h('div',{class:'gh '+g[2],text:g[0]+' · '+l.length}),ul));
   });
 }
+/* fatura com compras previstas: cada prevista ganha um campo de valor na própria janela de pagamento,
+   e o total da fatura acompanha a soma enquanto o valor não for digitado à mão */
+function pPrevistas(it,somaAuto){
+  var box=$('p-prev');box.textContent='';state.pagando.prev=[];
+  var pv=(it&&it.compras||[]).filter(function(x){return x.realizado_c==null&&!compraFeita(x)});
+  $('p-vrot').textContent='Total da fatura (R$)';box.hidden=!pv.length;if(!pv.length)return;
+  var feitas=(it.compras||[]).filter(function(x){return pv.indexOf(x)<0}).reduce(function(a,x){return a+valCompra(x)},0),manual=false;
+  box.append(h('div',{class:'p-pt',text:pv.length===1?'Conta prevista':'Contas previstas'}));
+  pv.forEach(function(x){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
+    state.pagando.prev.push({d:x,inp:inp});
+    inp.addEventListener('input',function(){if(!somaAuto||manual)return;var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});$('p-valor').value=moneyInput(t)});
+    box.append(h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',{text:nomeCat(x.categoria)+' · previsto '+fmtR(x.previsto_c||0)})),inp))});
+  $('p-valor').oninput=function(){manual=true};
+}
 function abrirPagarFatura(it){
   state.pagando={d:null,virt:it};$('p-erro').hidden=true;
   var cm=it.data.slice(0,7),pn=(W.docs[cm]||[]).filter(function(x){return !x.excluido_em&&!x.e_fatura&&x.pagamento===it.pag&&x.tipo!=='receita'&&!compraFeita(x)}).length;
   $('p-titulo').textContent='Registrar pagamento';
-  $('p-desc').textContent='Fatura '+nomePag(it.pag)+' · soma das compras '+fmtR(it.w)+'. Se o banco cobrou outro valor, corrija abaixo.'+(pn?' Atenção: há '+pn+(pn===1?' compra prevista':' compras previstas')+' neste cartão; confirme ou exclua antes, senão contam em dobro.':'');
-  $('p-valor').value=moneyInput(it.w);$('p-data').value=hojeStr();
-  $('dlg-pagar').showModal();foco($('p-valor'),1);
+  $('p-desc').textContent='Fatura '+nomePag(it.pag)+' · soma das compras '+fmtR(it.w)+'.'+(pn?' Confirme o valor de cada conta prevista; o total da fatura acompanha. Se o banco cobrou outro total, corrija no fim.':' Se o banco cobrou outro valor, corrija abaixo.');
+  $('p-valor').value=moneyInput(it.w);$('p-data').value=hojeStr();pPrevistas(it,true);
+  $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
 }
 function abrirPagar(d,it){
   state.pagando={d:d,it:it||null};$('p-erro').hidden=true;
@@ -5626,17 +5648,23 @@ function abrirPagar(d,it){
   $('p-titulo').textContent=rec?'Registrar recebimento':'Registrar pagamento';
   var val=it&&it.w!=null?it.w:(d.previsto_c||0);
   $('p-desc').textContent=d.descricao+' · previsto '+fmtR(d.previsto_c||0);
-  $('p-valor').value=moneyInput(val);$('p-data').value=hojeStr();
-  $('dlg-pagar').showModal();foco($('p-valor'),1);
+  $('p-valor').value=moneyInput(val);$('p-data').value=hojeStr();$('p-valor').oninput=null;$('p-vrot').textContent='Valor (R$)';
+  if(d.e_fatura&&it&&it.compras)pPrevistas(it,d.realizado_c==null&&!(d.previsto_c>0));else{$('p-prev').hidden=true;$('p-prev').textContent='';state.pagando.prev=[]}
+  $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
 }
 async function confirmarPagar(ev){
   ev.preventDefault();if(state.ocupado)return;
   var d=state.pagando.d,er=$('p-erro'),p=parseMoney($('p-valor').value),dt=$('p-data').value;
   if(p.erro||p.vazio){er.textContent=p.erro||'Informe o valor.';er.hidden=false;return}
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dt)){er.textContent='Informe a data.';er.hidden=false;return}
+  var pvs=[];for(var qi=0;qi<(state.pagando.prev||[]).length;qi++){var q=state.pagando.prev[qi],rq=parseMoney(q.inp.value);if(rq.erro||rq.vazio){er.textContent='Valor de '+q.d.descricao+': '+(rq.erro||'informe o valor.');er.hidden=false;return}pvs.push({d:q.d,c:rq.c})}
   state.ocupado=true;$('p-salvar').disabled=true;er.hidden=true;limpaLeituras();
   try{
     var agora=new Date().toISOString();
+    /* primeiro as previstas da fatura viram valor confirmado; depois a fatura é paga */
+    for(var pi=0;pi<pvs.length;pi++){var pd=pvs[pi].d,pcol=pd._col||colDe(pd.competencia||pd.data.slice(0,7));
+      await db.doc(pcol+'/'+pd.id).update({realizado_c:pvs[pi].c,pago_em:dt,atualizado_em:agora});
+      var pm={realizado_c:{antes:null,depois:pvs[pi].c}};await gravaHist({quando:agora,colecao:pcol,registro:pd.id,operacao:'alteracao',mudancas:pm,resumo:resumoDe(pm)+' (confirmada no pagamento da fatura)'})}
     if(state.pagando.virt){
       var vt=state.pagando.virt,cmp=vt.data.slice(0,7),cat='credito_sem_detalhe';
       await db.doc(colDe(cmp)+'/'+novoId()).set({data:vt.data,competencia:cmp,descricao:'Fatura '+nomePag(vt.pag),categoria:cat,pagamento:vt.pag,tipo:'variavel',enquadramento:enquadramentoDe('variavel',cat),e_fatura:true,parcela_n:null,parcela_total:null,previsto_c:0,realizado_c:p.c,pago_em:dt,observacao:null,origem:'manual',criado_em:agora,atualizado_em:agora,excluido_em:null});
