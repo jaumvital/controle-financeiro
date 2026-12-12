@@ -26,7 +26,7 @@ const CSP="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'sel
 let pwa=insereNoHead(app,
   `<meta http-equiv="Content-Security-Policy" content="${CSP}">`+
   '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-192.png">'+
-  '<meta name="theme-color" content="#0B6257"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
+  '<meta name="theme-color" content="#EEF4F0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
   '<meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Despesas"><meta name="referrer" content="no-referrer">'+
   /* menu de baixo no app instalado: sem a folga extra de 14 px (pensada para o app do Claude, que não informa a área da barrinha
      de início); o botão + desce junto. O artefato não recebe este estilo. */
