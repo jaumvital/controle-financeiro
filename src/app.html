@@ -5767,11 +5767,13 @@ function ajustaNovo(){
   
   var ehFat=eFaturaDe($('n-desc').value),cred=!rec&&pagCredito(pag);
   if(!nv.tocou){$('n-pago').checked=(nv.prev||ehFat)?false:!!(data&&data<=hojeStr())}
-  $('n-pago-t').textContent=rec?'Já recebido':(cred&&!ehFat?'Compra já feita':'Já pago');
+  $('n-pago-t').textContent=(rec?'Já recebido':(cred&&!ehFat?'Compra já feita':'Já pago'))+(rep?' (só este mês)':'');
   var nota2=$('n-comp'),txt='';
   var vc=parseMoney($('n-valor').value);
   if(parc&&!vc.erro&&!vc.vazio){var n=parseInt($('n-np').value,10);if(n>=2&&n<=60&&/^\d{4}-\d{2}-\d{2}$/.test(data)){var ini=inicioParcela(data,pag),ps=divideParcelas(vc.c,n,ini);txt=(ini!==data?'Compra no dia do fechamento ou depois: a 1ª parcela vai para a fatura seguinte. ':'')+n+' parcelas de R$ '+brl(ps[0].c)+(ps[n-1].c!==ps[0].c?' (a última R$ '+brl(ps[n-1].c)+')':'')+', de '+rotuloMes(data.slice(0,7))+' a '+rotuloMes(ps[n-1].data.slice(0,7))+'.'}}
-  else if(rep)txt='Gera lançamentos previstos todo mês, no dia '+(data?+data.slice(8,10):'—')+'. O valor de cada mês pode ser editado depois.';
+  else if(rep){var okD=/^\d{4}-\d{2}-\d{2}$/.test(data),m0=okD?data.slice(0,7):null,aV=$('n-ate').value,mF=m0?(/^\d{4}-\d{2}$/.test(aV)?aV:somaMes(m0,11)):null,pgo=$('n-pago').checked;
+    txt='Gera um lançamento por mês, no dia '+(okD?+data.slice(8,10):'—')+(m0?', de '+mesCurto(m0)+' a '+mesCurto(mF):'')+'. '+
+      (pgo&&m0?'Só '+mnome(m0)+' fica '+(rec?'recebido':'pago')+'; os outros meses ficam previstos, para marcar quando '+(rec?'receber':'pagar')+'.':'Todos ficam previstos, para marcar quando '+(rec?'receber':'pagar')+'.')+' O valor de cada mês pode ser editado depois.'}
   else if(!rec&&pagCredito(pag)&&/^\d{4}-\d{2}-\d{2}$/.test(data)){var cp=state.pags.find(function(x){return x.id===pag}),fch=cp&&+cp.dia_fechamento>0&&+cp.dia_vencimento>0;txt='Entra na fatura de '+rotuloMes(competenciaDe(data,'variavel',pag,eFaturaDe($('n-desc').value)))+(fch?' (o cartão fecha dia '+cp.dia_fechamento+' e vence dia '+cp.dia_vencimento+').':' (regra do cartão de crédito da planilha).')}
   if(!rec&&ehFat&&cred&&/^\d{4}-\d{2}-\d{2}$/.test(data)){var cm=data.slice(0,7),pn=(W.docs[cm]||[]).filter(function(x){return !x.excluido_em&&!x.e_fatura&&x.pagamento===pag&&x.tipo!=='receita'&&!compraFeita(x)}).length;
     if(pn)txt=(txt?txt+' ':'')+'Atenção: há '+pn+(pn===1?' compra prevista':' compras previstas')+' neste cartão em '+rotuloMes(cm)+'. Confirme o valor ou exclua antes; se ficarem previstas, contam em dobro.'}
@@ -6029,7 +6031,7 @@ function ligaV4(){
     if(c){var rec=radioVal('n-tipo')==='receita';if(c.rec!==rec)setRadio('n-tipo',c.rec?'receita':'despesa');if(c.cat&&!c.rec)$('n-cat').value=c.cat;if(c.pag&&!c.rec)$('n-pag').value=c.pag}
     ajustaNovo();
   });
-  $('n-pago').addEventListener('change',function(){nv.tocou=true});
+  $('n-pago').addEventListener('change',function(){nv.tocou=true;ajustaNovo()});$('n-ate').addEventListener('change',ajustaNovo);
   $('n-rep').addEventListener('change',function(){if($('n-rep').checked)$('n-parc').checked=false;ajustaNovo()});
   $('n-parc').addEventListener('change',function(){if($('n-parc').checked)$('n-rep').checked=false;ajustaNovo()});
   $('f-novo').addEventListener('submit',function(ev){ev.preventDefault();salvarNovo(false)});
