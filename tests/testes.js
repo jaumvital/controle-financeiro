@@ -32,7 +32,7 @@ async function abreItem(pg,desc){
 async function editaPrevisto(pg,desc,valor){
   await abreContas(pg);await abreItem(pg,desc);
   await pg.click('.c-acts button:has-text("Editar")');
-  await pg.fill('#c-prev',valor);
+  await pg.fill('#c-valor',valor);
   await pg.click('#f-salvar');
   await pg.waitForFunction(()=>!document.getElementById('dlg-form').open);
 }

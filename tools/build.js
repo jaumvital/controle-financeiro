@@ -51,7 +51,10 @@ let idArt='';
 const iArg=process.argv.indexOf('--planilha-artefato');
 if(iArg>0)idArt=process.argv[iArg+1]||'';
 else if(fs.existsSync(path.join(R,'config.artefato.json')))idArt=JSON.parse(ler('config.artefato.json')).spreadsheetId||'';
-const cfgArt='window.CD_CONFIG='+JSON.stringify({spreadsheetId:idArt,titularPadrao:'',intervaloLeitura:30000})+';';
+/* titular preferido do artefato (nome da pessoa): só por argumento ou pelo config.artefato.json, que fica fora do git */
+let titArt='';const iTit=process.argv.indexOf('--titular');
+if(iTit>0)titArt=process.argv[iTit+1]||'';else if(fs.existsSync(path.join(R,'config.artefato.json')))titArt=JSON.parse(ler('config.artefato.json')).titularPadrao||'';
+const cfgArt='window.CD_CONFIG='+JSON.stringify({spreadsheetId:idArt,titularPadrao:titArt,intervaloLeitura:30000})+';';
 const artDir=path.join(R,'dist/artefato');fs.mkdirSync(artDir,{recursive:true});
 const art=insereAntesDoApp(app,'<script>\n'+cfgArt+'\n</script>\n<script>\n'+shim.replace(/<\/script/gi,'<\\/script')+'\n</script>\n');
 const BUSCA='<meta name="claude:search" content="Controle de despesas pessoais: lançamentos por mês, cartões, parcelamentos, recorrências, reservas e projeção do ano. Os dados ficam numa planilha Google, com envio em fila e aviso de conflitos.">';
