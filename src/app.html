@@ -5063,7 +5063,16 @@ var pcx={base:null,root:null,cfg:{receita_c:1490000},cfgLido:false,fixos:null,do
 function pcxMeses(n){var a=[],m=pcx.base||ymDe(hojeD);for(var i=0;i<n;i++){a.push(m);m=somaMes(m,1)}return a}
 function mesCurto(ym){return mabrev(ym)+'/'+ym.slice(2,4)}
 function fmtN(c){return (c<0?'−':'')+brl(Math.abs(c))}
-function pcxMetaSobra(ym){var a=+ym.slice(0,4),m=W.metas[a],tem=!!m&&m.investimento!=null,p=tem?+m.investimento:0;return{p:p,tem:tem,c:Math.round(pcx.cfg.receita_c*p/100)}}
+/* receita base do mês: as receitas recorrentes (salários etc.) daquele mês, pelo valor do lançamento (recebido ou previsto);
+   recorrência ainda não gerada entra pelo valor da recorrência. Sem nenhuma receita recorrente, vale a premissa digitada. */
+function pcxRecBase(ym){
+  var docs=(pcx.docs[ym]||[]).filter(function(d){return !d.excluido_em}),fx=(pcx.fixos||[]).filter(function(f){return f.tipo==='receita'}),its=[],usados={};
+  docs.forEach(function(d){if(d.tipo!=='receita'||!d.fixo_id||!fx.some(function(f){return f.id===d.fixo_id}))return;usados[d.fixo_id]=1;its.push({n:d.descricao,c:d.realizado_c!=null?d.realizado_c:(d.previsto_c||0)})});
+  fx.forEach(function(f){if(usados[f.id]||!elegivel(f,ym)||estadoRec(pcx.docs[ym]||[],f,ym)!=='novo')return;its.push({n:f.descricao,c:f.valor_previsto_c||0})});
+  if(!its.length)return{c:pcx.cfg.receita_c,its:[],auto:false};
+  return{c:its.reduce(function(a,x){return a+x.c},0),its:its,auto:true};
+}
+function pcxMetaSobra(ym){var a=+ym.slice(0,4),m=W.metas[a],tem=!!m&&m.investimento!=null,p=tem?+m.investimento:0;return{p:p,tem:tem,c:Math.round(pcxRecBase(ym).c*p/100)}}
 function pcxAssinaMetas(ms){
   var anos={};ms.forEach(function(m){anos[m.slice(0,4)]=1});
   Object.keys(anos).forEach(function(a){a=+a;if(db&&!W.metaSubs[a])W.metaSubs[a]=db.doc('config/metas_'+a).onSnapshot(function(s){W.metas[a]=s.exists?s.data():null;atualizaParcelas();if(state.aba==='proj')desenhaProj()},function(){})});
@@ -5075,8 +5084,8 @@ function pcxDet(ym){
   vivos.forEach(function(d){var v=cal.valor[d.id]||0;if(ehVerba(d)){verba+=v;temVerba=true}else if(d.tipo==='parcelada'&&!d.e_fatura)parc+=v});
   var fx=0;(pcx.fixos||[]).forEach(function(f){if(f.tipo!=='receita'&&elegivel(f,ym)&&estadoRec(docs,f,ym)==='novo')fx+=f.valor_previsto_c||0});
   if(!temVerba)verba=verbaPadrao();
-  var desp=cal.despesas+fx+(temVerba?0:verba),s=pcxMetaSobra(ym);
-  return{rec:pcx.cfg.receita_c,sobra:s,parc:parc,verba:verba,verbaLanc:temVerba,demais:desp-parc-verba,desp:desp,folga:pcx.cfg.receita_c-s.c-desp};
+  var desp=cal.despesas+fx+(temVerba?0:verba),s=pcxMetaSobra(ym),rb=pcxRecBase(ym);
+  return{rec:rb.c,recIts:rb.its,recAuto:rb.auto,sobra:s,parc:parc,verba:verba,verbaLanc:temVerba,demais:desp-parc-verba,desp:desp,folga:rb.c-s.c-desp};
 }
 function pcxFolga(ym){return pcxDet(ym).folga}
 async function pcxCarrega(){
@@ -5123,7 +5132,7 @@ function atualizaParcelas(){
   $('pcx-hoje').textContent=fmtS(fo[0]);$('pcx-hoje').className=fo[0]<0?'neg':'';$('pcx-hoje-r').textContent='em '+mnome(ms[0]);$('pcx-hoje').closest('.pcx-fol').classList.toggle('neg',fo[0]<0);
   var calc=$('pcx-calc');calc.textContent='';
   var D=pcxDet(ms[0]),m0=ms[0],sp=D.sobra;
-  [['Receita mensal base',D.rec],['Sobra mínima'+(sp.tem?' (meta de '+String(sp.p).replace('.',',')+'%)':' (sem meta de Sobras em '+m0.slice(0,4)+')'),-sp.c],['Parcelas já lançadas',-D.parc],['Verba do dia a dia'+(D.verbaLanc?'':' (padrão)'),-D.verba],['Demais despesas lançadas e recorrências',-D.demais]].forEach(function(x){calc.append(h('div',{class:'vb-row'},h('span',{text:x[0]}),h('b',{text:fmtN(x[1])})))});
+  [[D.recAuto?'Receitas recorrentes do mês ('+D.recIts.map(function(x){return x.n+' '+brl(x.c)}).join(' + ')+')':'Receita mensal base (premissa)',D.rec],['Sobra mínima'+(sp.tem?' (meta de '+String(sp.p).replace('.',',')+'%)':' (sem meta de Sobras em '+m0.slice(0,4)+')'),-sp.c],['Parcelas já lançadas',-D.parc],['Verba do dia a dia'+(D.verbaLanc?'':' (padrão)'),-D.verba],['Demais despesas lançadas e recorrências',-D.demais]].forEach(function(x){calc.append(h('div',{class:'vb-row'},h('span',{text:x[0]}),h('b',{text:fmtN(x[1])})))});
   calc.append(h('div',{class:'vb-row'},h('span',null,h('b',{text:'Folga de '+mnome(m0)})),h('b',{text:fmtN(fo[0])})));
   /* cada compra parcelada (pela descrição sem o "3/10"), com o valor em cada mês */
   var por={};
@@ -5217,7 +5226,8 @@ function montaParcelas(){
       h('div',{class:'pcx-k pcx-fol'},h('span',{text:'Folga para parcelar'}),h('b',{id:'pcx-hoje'}),h('small',{id:'pcx-hoje-r'}))),
     h('div',{class:'pcx-gt',text:'Parcelas nos próximos 12 meses'}),h('div',{id:'pcx-graf'}),h('p',{id:'pcx-sel',class:'pcx-selt'}),h('p',{id:'pcx-libera',class:'pcx-lib'}),
     h('details',{class:'cd pcx-cc'},h('summary',{text:'Como calculei a folga'}),h('div',{id:'pcx-calc',class:'vb-lista'}),
-      h('div',{class:'campos'},h('label',{for:'pcx-rec',class:'larga'},'Receita mensal base (sua premissa)',rec)),
+      h('p',{class:'nota-p',text:'A receita de cada mês vem das suas receitas recorrentes (salários): mudou a recorrência, a folga acompanha. A premissa abaixo só vale para meses sem nenhuma receita recorrente.'}),
+      h('div',{class:'campos'},h('label',{for:'pcx-rec',class:'larga'},'Receita base para meses sem receita recorrente',rec)),
       h('p',{id:'pcx-erro',class:'erro',hidden:true}),h('div',{class:'bar-acoes',style:'margin-top:8px'},h('button',{type:'button',class:'primary',text:'Salvar premissa',onclick:pcxSalvaCfg}))));
   r.append(f);
   /* 2. a lista das compras parceladas */
