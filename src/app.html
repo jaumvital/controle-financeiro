@@ -2145,6 +2145,10 @@ details.rq .nota-p{margin:6px 0 0}
 @media (max-width:899px) and (display-mode: standalone){.tit.tc{padding-top:26px!important}}
 @media (max-width:899px){html[data-theme="dark"],html[data-theme="dark"] body::before{background:var(--bg)}}
 @media (max-width:899px) and (prefers-color-scheme: dark){html:not([data-theme="light"]),html:not([data-theme="light"]) body::before{background:var(--bg)}}
+.p-dica{margin:0 0 2px;font-size:12.5px;color:#6b5012}
+.p-rb{all:unset;cursor:pointer;font-size:11.5px;font-weight:700;color:var(--vd);text-decoration:underline;text-underline-offset:2px}
+.p-pl.resto .p-rb{text-decoration:none;color:#8A5A12;background:#F6E2BD;border-radius:99px;padding:0 7px}
+.p-pl.resto input{border-color:#E9A23B;background:#FFFBF2}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -5734,17 +5738,34 @@ function pPrevistas(it,somaAuto){
   var pv=(it&&it.compras||[]).filter(function(x){return x.realizado_c==null&&!compraFeita(x)});
   $('p-vrot').textContent='Total da fatura (R$)';box.hidden=!pv.length;if(!pv.length)return;
   var feitas=(it.compras||[]).filter(function(x){return pv.indexOf(x)<0}).reduce(function(a,x){return a+valCompra(x)},0),manual=false;
-  box.append(h('div',{class:'p-pt',text:pv.length===1?'Confirme o valor':'Confirme os valores ('+pv.length+')'}));var lst=h('div',{class:'p-pls'});box.append(lst);
-  pv.forEach(function(x){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
-    state.pagando.prev.push({d:x,inp:inp});
+  /* "resto": a prevista que fica com a diferença quando você digita o total que o banco cobrou (de início, a maior).
+     Assim, gasto espalhado em várias compras (ex.: combustível) não precisa ser somado compra a compra. */
+  var resto=0;pv.forEach(function(x,k){if((x.previsto_c||0)>(pv[resto].previsto_c||0))resto=k});
+  box.append(h('div',{class:'p-pt',text:pv.length===1?'Confirme o valor':'Confirme os valores ('+pv.length+')'}));
+  var dica=h('p',{class:'p-dica'});box.append(dica);
+  var lst=h('div',{class:'p-pls'});box.append(lst);
+  function v(inp){var r=parseMoney(inp.value);return(r.erro||r.vazio)?0:r.c}
+  function soma(){var t=feitas;state.pagando.prev.forEach(function(q){t+=v(q.inp)});return t}
+  function marca(){state.pagando.prev.forEach(function(q,k){q.row.classList.toggle('resto',k===resto);q.rb.setAttribute('aria-pressed',String(k===resto));q.rb.textContent=k===resto?'fica com o resto':'usar como resto'});
+    dica.textContent='Digite abaixo o total que o banco cobrou: '+pv[resto].descricao+' fica com a diferença, sem somar compra a compra.'}
+  function calcResto(){var tv=parseMoney($('p-valor').value);if(tv.erro||tv.vazio)return;var out=feitas;state.pagando.prev.forEach(function(q,k){if(k!==resto)out+=v(q.inp)});
+    var r=tv.c-out;state.pagando.prev[resto].inp.value=r>=0?moneyInput(r):moneyInput(0);state.pagando.negResto=r<0}
+  pv.forEach(function(x,k){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
+    var rb=h('button',{type:'button',class:'p-rb'});rb.addEventListener('click',function(){resto=k;marca();if(manual){calcResto();conf()}});
+    var row=h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',null,dataBr(x.data).slice(0,5)+' · ',rb)),inp);
+    state.pagando.prev.push({d:x,inp:inp,row:row,rb:rb});
     /* o campo de valor é formatado por um ouvinte no documento, que roda depois deste: lê o valor já formatado */
-    inp.addEventListener('input',function(){setTimeout(function(){if(!somaAuto||manual)return;var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});$('p-valor').value=moneyInput(t);conf()},0)});
-    lst.append(h('label',{class:'p-pl'},h('span',null,h('b',{text:x.descricao}),h('small',{text:dataBr(x.data).slice(0,5)})),inp))});
-  var soma=h('p',{class:'p-soma'});box.append(soma);
-  function conf(){var t=feitas;state.pagando.prev.forEach(function(q){var r=parseMoney(q.inp.value);t+=(r.erro||r.vazio)?0:r.c});var tv=parseMoney($('p-valor').value),dif=(tv.erro||tv.vazio)?0:tv.c-t;
-    var dv=Math.abs(dif)>=100;soma.textContent=dv?'Total diferente da soma das compras ('+fmtR(t)+')':'+ compras já feitas: '+fmtR(feitas);soma.classList.toggle('dif',dv)}
-  state.pagando.prev.forEach(function(q){q.inp.addEventListener('input',function(){setTimeout(conf,0)})});
-  $('p-valor').oninput=function(){manual=true;setTimeout(conf,0)};conf();
+    inp.addEventListener('input',function(){setTimeout(function(){
+      if(manual&&k!==resto){calcResto();conf();return}          /* total fixo: a outra prevista mudou, o resto acompanha */
+      if(manual&&k===resto)manual=false;                          /* mexeu no próprio resto: volta a somar */
+      if(somaAuto)$('p-valor').value=moneyInput(soma());conf()},0)});
+    lst.append(row)});
+  var info=h('p',{class:'p-soma'});box.append(info);
+  function conf(){var t=soma(),tv=parseMoney($('p-valor').value),dif=(tv.erro||tv.vazio)?0:tv.c-t,dv=Math.abs(dif)>=100;
+    if(manual&&state.pagando.negResto){info.textContent='O total digitado é menor que as compras já lançadas ('+fmtR(feitas)+'). Confira o valor.';info.classList.add('dif');return}
+    info.textContent=dv?'Total diferente da soma das compras ('+fmtR(t)+')':'+ compras já feitas: '+fmtR(feitas);info.classList.toggle('dif',dv)}
+  $('p-valor').oninput=function(){manual=true;setTimeout(function(){calcResto();conf()},0)};
+  marca();conf();
 }
 function abrirPagarFatura(it){
   state.pagando={d:null,virt:it};$('p-erro').hidden=true;
