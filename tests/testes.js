@@ -424,6 +424,40 @@ async function editaPrevisto(pg,desc,valor){
     await t.fecha();
   });
 
+  await caso('21. Lançar o total da fatura sem pagar: a prevista ajusta, a fatura segue em aberto, corrige ao mudar o total e volta ao apagar',async()=>{
+    const pl=new Planilha(),s=semente(),YM=COL.slice(5).replace('_','-');
+    s['config/categorias'].itens.push({id:'credito_sem_detalhe',nome:'Crédito sem detalhe',enquadramento:'imprevistos',ativa:true});
+    s['config/pagamentos'].itens.push({id:'c6',nome:'C6',tipo:'credito',dia_fechamento:4,dia_vencimento:10,ativa:true});
+    const doc=(o)=>Object.assign({data:YM+'-10',competencia:YM,categoria:'mercado',pagamento:'c6',enquadramento:'lazer',e_fatura:false,parcela_n:null,parcela_total:null,observacao:null,origem:'manual',criado_em:'2026-01-01T00:00:00Z',atualizado_em:'2026-01-01T00:00:00Z',excluido_em:null},o);
+    s[COL+'/feita']=doc({descricao:'Loja',tipo:'variavel',previsto_c:89875,realizado_c:89875});
+    s[COL+'/comb']=doc({descricao:'Combustível',tipo:'fixa',previsto_c:140000,realizado_c:null});
+    s[COL+'/ped']=doc({descricao:'Pedágio',tipo:'fixa',previsto_c:20000,realizado_c:null});
+    pl.semear(s);const t=await abre({planilha:pl,browser:b}),pg=t.pg;
+    const comb=()=>lanc(pl,'Combustível')[0].d,fat=()=>docsCol(pl,COL).filter(x=>x.d.e_fatura&&!x.d.excluido_em);
+    const abreFat=async()=>{if(!await pg.isVisible('.c-it:has-text("Fatura C6") .c-acts'))await pg.click('.c-main:has-text("Fatura C6")')};
+    /* 1. pela fatura ainda estimada: "Lançar valor sem pagar" */
+    await abreContas(pg);await abreFat();await pg.click('.c-acts button:has-text("Lançar valor sem pagar")');
+    await pg.fill('#n-valor','1.998,07');await pg.waitForFunction(()=>/Combustível fica com R\$ 899,32/.test(document.getElementById('n-comp').textContent));
+    await pg.click('#n-salvar');await pg.waitForFunction(()=>!document.getElementById('dlg-novo').open);await esperaFila(pg);
+    assert.strictEqual(fat().length,1);assert.strictEqual(fat()[0].d.realizado_c,199807);assert.ok(!fat()[0].d.pago_em);
+    assert.strictEqual(comb().previsto_c,89932);assert.strictEqual(comb().realizado_c,null);assert.strictEqual(comb().previsto_antes_c,140000);
+    assert.strictEqual(lanc(pl,'Pedágio')[0].d.previsto_c,20000);
+    /* 2. editar: total tão baixo que o combustível fica menor que o pedágio; a conta escolhida continua a mesma */
+    const edita=async v=>{await pg.waitForTimeout(1000);await abreFat();await pg.click('.c-it:has-text("Fatura C6") .c-acts button:has-text("Editar")');await pg.fill('#c-valor',v);await pg.click('#f-salvar');await pg.waitForFunction(()=>!document.getElementById('dlg-form').open);await esperaFila(pg)};
+    await edita('1.200,00');assert.strictEqual(comb().previsto_c,10125);
+    await edita('2.100,00');assert.strictEqual(comb().previsto_c,100125);assert.strictEqual(lanc(pl,'Pedágio')[0].d.previsto_c,20000);
+    /* 3. total menor que as outras compras: avisa e não mexe */
+    await edita('500,00');assert.strictEqual(comb().previsto_c,100125);assert.match(await pg.textContent('#aviso'),/não foi ajustado/);
+    /* 4. apagar o total devolve o previsto original */
+    await edita('');assert.strictEqual(comb().previsto_c,140000);assert.strictEqual(comb().previsto_antes_c,null);
+    /* 5. lançar de novo e pagar: a janela já abre com o resto e confirma tudo */
+    await edita('1.998,07');await pg.waitForTimeout(400);await pg.click('.c-it:has-text("Fatura C6") .c-ck');
+    assert.strictEqual(await pg.inputValue('#p-prev input >> nth=0'),'899,32');
+    await pg.click('#p-salvar');await pg.waitForFunction(()=>!document.getElementById('dlg-pagar').open);await esperaFila(pg);
+    assert.strictEqual(comb().realizado_c,89932);assert.ok(fat()[0].d.pago_em);
+    assert.deepStrictEqual(t.erros,[]);await t.fecha();
+  });
+
   await caso('19. Campo de valor não puxa o foco de volta ao trocar de campo logo em seguida',async()=>{
     const t=await abre(o);let roubos=0;
     for(let i=0;i<10;i++){

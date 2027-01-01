@@ -2492,6 +2492,31 @@ function valorDoForm(d,v,c){
   if(real!=null&&!d.pago_em&&d.tipo!=='parcelada'&&pagCredito(d.pagamento)&&!pagCredito(v.pagamento)&&(ehFatCartao(d)||v.data>hojeStr()))real=null;
   return real!=null?{previsto:prev,realizado:c}:{previsto:c,realizado:null};
 }
+/* Resto da fatura: com o total do banco lançado, a maior conta prevista do cartão (ex.: combustível) passa a valer
+   total − demais compras. Ela continua prevista: confirma no pagamento. O valor de antes fica em previsto_antes_c, para
+   voltar se o total for apagado e para a mesma conta continuar sendo a escolhida depois de encolher. */
+function prevOrig(x){return x.previsto_antes_c!=null?x.previsto_antes_c:(x.previsto_c||0)}
+function maiorPrevista(l){return l.reduce(function(a,x){return !a||prevOrig(x)>prevOrig(a)?x:a},null)}
+function restoFatura(pag,comp,fatId,total){
+  var ds=docsDe(comp).filter(function(x){return !x.excluido_em&&x.pagamento===pag&&x.tipo!=='receita'&&x.tipo!=='investimento'});
+  if(ds.some(function(x){return x.e_fatura&&x.id!==fatId&&x.realizado_c!=null}))return null;   /* duas faturas lançadas no mês: não dá para saber de qual é o resto */
+  var cp=ds.filter(function(x){return !x.e_fatura}),alvo=maiorPrevista(cp.filter(function(x){return !compraFeita(x)}));
+  if(!alvo)return null;
+  if(total==null)return alvo.previsto_antes_c!=null?{d:alvo,c:alvo.previsto_antes_c,volta:true}:null;
+  return{d:alvo,c:total-cp.reduce(function(a,x){return a+(x===alvo?0:valCompra(x))},0)};
+}
+/* grava o resto e devolve a frase para o aviso ('' se não havia o que ajustar) */
+async function aplicaResto(pag,comp,fatId,total,agora){
+  var r=restoFatura(pag,comp,fatId,total);if(!r)return '';
+  if(r.c<0)return ' O total é '+fmtR(-r.c)+' menor que as outras compras do cartão; '+r.d.descricao+' não foi ajustado. Confira o valor.';
+  var ant=r.d.previsto_c||0,nome=r.d.descricao;
+  if(ant!==r.c){
+    var col=r.d._col||colDe(comp),m={previsto_c:{antes:ant,depois:r.c}};
+    await db.doc(col+'/'+r.d.id).update({previsto_c:r.c,previsto_antes_c:r.volta?null:prevOrig(r.d),atualizado_em:agora});
+    await gravaHist({quando:agora,colecao:col,registro:r.d.id,operacao:'alteracao',mudancas:m,resumo:resumoDe(m,r.volta?'Total da fatura apagado':'Resto da fatura')});
+  }else if(r.volta)return '';
+  return ' '+nome+(r.volta?' voltou a ':' ficou com ')+fmtR(r.c)+(r.volta?'.':', o resto da fatura.');
+}
 function dicaValor(){
   var d=state.editando,t=$('c-tipo').value,x={descricao:$('c-desc').value,tipo:t,pagamento:$('c-pag').value},rec=t==='receita',s;
   if(ehFatCartao(x))s=(d&&d.pago_em?'Paga em '+dataBr(d.pago_em)+'. ':'')+'Valor cobrado pelo banco. Vazio = soma das compras lançadas.';
@@ -2499,6 +2524,10 @@ function dicaValor(){
   else if(!rec&&t!=='investimento'&&pagCredito(x.pagamento))s=d&&d.realizado_c!=null?'Já lançada na fatura do cartão.':'Prevista na fatura do cartão.';
   else if(d&&d.realizado_c!=null)s=(rec?'Já recebida':'Já paga')+(d.pago_em?' em '+dataBr(d.pago_em):'')+'.';
   else s='Em aberto. Para marcar como '+(rec?'recebida':'paga')+', toque no círculo em Contas.';
+  if(ehFatCartao(x)&&/^\d{4}-\d{2}-\d{2}$/.test($('c-data').value)){
+    var pv=parseMoney($('c-valor').value),rs=pv.erro||pv.vazio?null:restoFatura(x.pagamento,competenciaDe($('c-data').value,t,x.pagamento,true),d&&d.id,pv.c);
+    if(rs)s+=rs.c<0?' O total está '+fmtR(-rs.c)+' abaixo das outras compras lançadas.':' '+rs.d.descricao+' fica com '+fmtR(rs.c)+', o resto.';
+  }
   $('c-valor-d').textContent=s;
 }
 function abrirForm(d){
@@ -2576,17 +2605,18 @@ async function salvar(ev){
     var comp=competenciaDe(v.data,v.tipo,v.pagamento,fat),enq=enquadramentoDe(v.tipo,v.categoria);
     var novo={data:v.data,competencia:comp,descricao:v.descricao,categoria:v.categoria,pagamento:v.pagamento||null,tipo:v.tipo,enquadramento:enq,e_fatura:fat,
               previsto_c:v.previsto,realizado_c:v.realizado,observacao:v.obs||null};
-    var d=state.editando;
+    var d=state.editando,fc=ehFatCartao(novo),rt='';
     if(!d){
       var id=novoId(),col=colDe(comp);
       var doc=Object.assign({},novo,{parcela_n:null,parcela_total:null,origem:'manual',criado_em:agora,atualizado_em:agora,excluido_em:null});
       await db.doc(col+'/'+id).set(doc);
+      if(fc)rt=await aplicaResto(novo.pagamento,comp,id,novo.realizado_c,agora);
       $('dlg-form').close();
-      aviso(col===state.col?'Lançamento criado.':'Lançamento criado em '+rotuloMes(comp)+'.');
+      aviso((col===state.col?'Lançamento criado.':'Lançamento criado em '+rotuloMes(comp)+'.')+rt);
       if(col!==state.col&&state.aba==='lanc')setPer({ym:comp});
     }else{
       var m=diff(d,novo);
-      if(!Object.keys(m).length){$('dlg-form').close();aviso('Nada mudou.');return}
+      if(!Object.keys(m).length){if(fc&&novo.realizado_c!=null)rt=await aplicaResto(novo.pagamento,comp,d.id,novo.realizado_c,agora);$('dlg-form').close();aviso(rt?'A fatura não mudou.'+rt:'Nada mudou.');return}
       var colOrigem=d._col||state.col,extra=null;
       if(comp!==d.competencia){
         var destino=colDe(comp);
@@ -2602,7 +2632,8 @@ async function salvar(ev){
         var up={atualizado_em:agora};Object.keys(m).forEach(function(k){up[k]=novo[k]});
         await db.doc(colOrigem+'/'+d.id).update(up);
         await gravaHist({quando:agora,colecao:colOrigem,registro:d.id,operacao:'alteracao',mudancas:m,resumo:resumoDe(m)});
-        $('dlg-form').close();aviso('Alterações salvas.');
+        if(fc&&m.realizado_c)rt=await aplicaResto(novo.pagamento,comp,d.id,novo.realizado_c,agora);
+        $('dlg-form').close();aviso('Alterações salvas.'+rt);
       }
     }
   }catch(e){er.textContent='Não consegui salvar. '+err(e);er.hidden=false}
@@ -5775,7 +5806,7 @@ function pPrevistas(it,somaAuto,totalCerto){
   var feitas=(it.compras||[]).filter(function(x){return pv.indexOf(x)<0}).reduce(function(a,x){return a+valCompra(x)},0),manual=false;
   /* "resto": a prevista que fica com a diferença quando você digita o total que o banco cobrou (de início, a maior).
      Assim, gasto espalhado em várias compras (ex.: combustível) não precisa ser somado compra a compra. */
-  var resto=0;pv.forEach(function(x,k){if((x.previsto_c||0)>(pv[resto].previsto_c||0))resto=k});
+  var resto=pv.indexOf(maiorPrevista(pv));
   box.append(h('div',{class:'p-pt',text:pv.length===1?'Confirme o valor':'Confirme os valores ('+pv.length+')'}));
   var dica=h('p',{class:'p-dica'});box.append(dica);
   var lst=h('div',{class:'p-pls'});box.append(lst);
@@ -5930,7 +5961,8 @@ function ajustaNovo(){
       (podeL?($('n-lanca').checked?'Todos já entram lançados na fatura do cartão.':'Todos ficam previstos: confirme o valor dentro da fatura.'):'Todos ficam previstos: marque em Contas quando '+(rec?'receber':'pagar')+'.')+' O valor de cada mês pode ser editado depois.'}
   else if(!rec&&pagCredito(pag)&&/^\d{4}-\d{2}-\d{2}$/.test(data)){var cp=state.pags.find(function(x){return x.id===pag}),fch=cp&&+cp.dia_fechamento>0&&+cp.dia_vencimento>0;txt='Entra na fatura de '+rotuloMes(competenciaDe(data,'variavel',pag,eFaturaDe($('n-desc').value)))+(fch?' (o cartão fecha dia '+cp.dia_fechamento+' e vence dia '+cp.dia_vencimento+').':' (regra do cartão de crédito da planilha).')}
   if(!rec&&ehFat&&cred&&/^\d{4}-\d{2}-\d{2}$/.test(data)){var cm=data.slice(0,7),pn=(W.docs[cm]||[]).filter(function(x){return !x.excluido_em&&!x.e_fatura&&x.pagamento===pag&&x.tipo!=='receita'&&!compraFeita(x)}).length;
-    if(pn)txt=(txt?txt+' ':'')+'Atenção: há '+pn+(pn===1?' compra prevista':' compras previstas')+' neste cartão em '+rotuloMes(cm)+'. Confirme o valor ou exclua antes; se ficarem previstas, contam em dobro.'}
+    var rs=pn&&!vc.erro&&!vc.vazio&&(nv.sem||$('n-pago').checked)?restoFatura(pag,cm,null,vc.c):null;
+    if(rs)txt=(txt?txt+' ':'')+(rs.c<0?'O total está '+fmtR(-rs.c)+' abaixo das outras compras lançadas no cartão.':rs.d.descricao+' fica com '+fmtR(rs.c)+', o resto da fatura.')}
   nota2.textContent=txt;nota2.hidden=!txt;
 }
 function lerNovo(){
@@ -5965,8 +5997,9 @@ async function criaSimplesNovo(v,agora){
   var doc={data:v.data,competencia:comp,descricao:v.desc,categoria:cat,pagamento:pag,tipo:tipo,enquadramento:enquadramentoDe(tipo,cat),e_fatura:fat,parcela_n:null,parcela_total:null,
     previsto_c:((rec||!v.pago)&&!(nv.sem&&!v.pago&&!rec))?v.valorC:0,realizado_c:(v.pago||(nv.sem&&!rec))?v.valorC:null,observacao:null,origem:'manual',criado_em:agora,atualizado_em:agora,excluido_em:null};
   if(v.pago)doc.pago_em=v.data<=hojeStr()?v.data:hojeStr();
-  await db.doc(colDe(comp)+'/'+novoId()).set(doc);
-  return (rec?'Receita':'Despesa')+' lançada em '+rotuloMes(comp)+'.';
+  var idn=novoId(),rt='';await db.doc(colDe(comp)+'/'+idn).set(doc);
+  if(ehFatCartao(doc)&&doc.realizado_c!=null)rt=await aplicaResto(pag,comp,idn,doc.realizado_c,agora);
+  return (rec?'Receita':'Despesa')+' lançada em '+rotuloMes(comp)+'.'+rt;
 }
 /* "Já lançar na fatura" (f.lanca_fatura): recorrência de valor fixo no cartão nasce com o Realizado preenchido, sem pago_em
    (quem se paga é a fatura). Sem escolha gravada, vale o padrão da categoria: assinaturas e entretenimento, sim. */
@@ -6196,7 +6229,7 @@ function ligaV4(){
   [['f-tipo','tipo'],['f-cat','cat'],['f-pag','pag'],['f-sit','sit']].forEach(function(p){$(p[0]).addEventListener('change',function(){state.f[p[1]]=$(p[0]).value;render()})});
   $('f-busca').addEventListener('input',function(){state.f.busca=$('f-busca').value;render()});
   $('f-exc').addEventListener('change',function(){state.f.exc=$('f-exc').checked;render()});
-  $('c-tipo').addEventListener('change',ajustaForm);$('c-pag').addEventListener('change',dicaValor);$('c-desc').addEventListener('input',dicaValor);
+  $('c-tipo').addEventListener('change',ajustaForm);$('c-pag').addEventListener('change',dicaValor);$('c-desc').addEventListener('input',dicaValor);$('c-valor').addEventListener('input',function(){setTimeout(dicaValor,0)});$('c-data').addEventListener('change',dicaValor);
   $('f').addEventListener('submit',salvar);
   $('f-cancel').addEventListener('click',function(){$('dlg-form').close()});
   $('fp').addEventListener('submit',confirmarPagar);
@@ -6207,7 +6240,7 @@ function ligaV4(){
   document.querySelectorAll('input[name="n-tipo"]').forEach(function(r){r.addEventListener('change',function(){nv.tocou=false;ajustaNovo()})});
   ['n-data'].forEach(function(i){$(i).addEventListener('change',function(){nv.tocou=false;preencheAte();ajustaNovo()})});
   ['n-pag','n-np'].forEach(function(i){$(i).addEventListener('change',function(){nv.tocou=false;ajustaNovo()})});
-  ['n-valor','n-np'].forEach(function(i){$(i).addEventListener('input',ajustaNovo)});
+  ['n-valor','n-np'].forEach(function(i){$(i).addEventListener('input',function(){setTimeout(ajustaNovo,0)})});
   $('n-desc').addEventListener('input',function(){
     var c=nv.cache[$('n-desc').value];
     if(c){var rec=radioVal('n-tipo')==='receita';if(c.rec!==rec)setRadio('n-tipo',c.rec?'receita':'despesa');if(c.cat&&!c.rec)$('n-cat').value=c.cat;if(c.pag&&!c.rec)$('n-pag').value=c.pag}
