@@ -407,6 +407,23 @@ async function editaPrevisto(pg,desc,valor){
     await t.fecha();
   });
 
+  await caso('20. Fatura com o valor do banco já lançado: ao pagar, a prevista fica com a diferença sem redigitar o total',async()=>{
+    const pl=new Planilha(),s=semente(),YM=COL.slice(5).replace('_','-');
+    s['config/pagamentos'].itens.push({id:'c6',nome:'C6',tipo:'credito',dia_fechamento:4,dia_vencimento:10,ativa:true});
+    const doc=(o)=>Object.assign({data:YM+'-10',competencia:YM,categoria:'mercado',pagamento:'c6',enquadramento:'lazer',e_fatura:false,parcela_n:null,parcela_total:null,observacao:null,origem:'manual',criado_em:'2026-01-01T00:00:00Z',atualizado_em:'2026-01-01T00:00:00Z',excluido_em:null},o);
+    s[COL+'/feita']=doc({descricao:'Loja',tipo:'variavel',previsto_c:89875,realizado_c:89875});
+    s[COL+'/comb']=doc({descricao:'Combustível',tipo:'fixa',previsto_c:140000,realizado_c:null});
+    s[COL+'/fat']=doc({descricao:'Fatura C6',categoria:'credito_sem_detalhe',tipo:'variavel',e_fatura:true,previsto_c:0,realizado_c:199807});
+    pl.semear(s);const t=await abre({planilha:pl,browser:b});
+    await abreContas(t.pg);await t.pg.click('.c-it:has-text("Fatura C6") .c-ck');
+    assert.strictEqual(await t.pg.inputValue('#p-valor'),'1.998,07');
+    assert.strictEqual(await t.pg.inputValue('#p-prev input'),'1.099,32');
+    await t.pg.click('#p-salvar');await t.pg.waitForFunction(()=>!document.getElementById('dlg-pagar').open);await esperaFila(t.pg);
+    assert.strictEqual(lanc(pl,'Combustível')[0].d.realizado_c,109932);
+    const f=lanc(pl,'Fatura C6')[0].d;assert.strictEqual(f.realizado_c,199807);assert.ok(f.pago_em);
+    await t.fecha();
+  });
+
   await caso('19. Campo de valor não puxa o foco de volta ao trocar de campo logo em seguida',async()=>{
     const t=await abre(o);let roubos=0;
     for(let i=0;i<10;i++){

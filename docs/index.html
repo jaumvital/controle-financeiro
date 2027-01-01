@@ -5768,7 +5768,7 @@ function desenhaContasVelha(){
 }
 /* fatura com compras previstas: cada prevista ganha um campo de valor na própria janela de pagamento,
    e o total da fatura acompanha a soma enquanto o valor não for digitado à mão */
-function pPrevistas(it,somaAuto){
+function pPrevistas(it,somaAuto,totalCerto){
   var box=$('p-prev');box.textContent='';state.pagando.prev=[];
   var pv=(it&&it.compras||[]).filter(function(x){return x.realizado_c==null&&!compraFeita(x)});
   $('p-vrot').textContent='Total da fatura (R$)';box.hidden=!pv.length;if(!pv.length)return;
@@ -5782,7 +5782,7 @@ function pPrevistas(it,somaAuto){
   function v(inp){var r=parseMoney(inp.value);return(r.erro||r.vazio)?0:r.c}
   function soma(){var t=feitas;state.pagando.prev.forEach(function(q){t+=v(q.inp)});return t}
   function marca(){state.pagando.prev.forEach(function(q,k){q.row.classList.toggle('resto',k===resto);q.rb.setAttribute('aria-pressed',String(k===resto));q.rb.textContent=k===resto?'fica com o resto':'usar como resto'});
-    dica.textContent='Digite abaixo o total que o banco cobrou: '+pv[resto].descricao+' fica com a diferença, sem somar compra a compra.'}
+    dica.textContent=(totalCerto?'Pelo total já lançado na fatura, ':'Digite abaixo o total que o banco cobrou: ')+pv[resto].descricao+' fica com a diferença, sem somar compra a compra.'}
   function calcResto(){var tv=parseMoney($('p-valor').value);if(tv.erro||tv.vazio)return;var out=feitas;state.pagando.prev.forEach(function(q,k){if(k!==resto)out+=v(q.inp)});
     var r=tv.c-out;state.pagando.prev[resto].inp.value=r>=0?moneyInput(r):moneyInput(0);state.pagando.negResto=r<0}
   pv.forEach(function(x,k){var inp=h('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-label':'Valor de '+x.descricao,value:moneyInput(x.previsto_c||0)});
@@ -5800,6 +5800,8 @@ function pPrevistas(it,somaAuto){
     if(manual&&state.pagando.negResto){info.textContent='O total digitado é menor que as compras já lançadas ('+fmtR(feitas)+'). Confira o valor.';info.classList.add('dif');return}
     info.textContent=dv?'Total diferente da soma das compras ('+fmtR(t)+')':'+ compras já feitas: '+fmtR(feitas);info.classList.toggle('dif',dv)}
   $('p-valor').oninput=function(){manual=true;setTimeout(function(){calcResto();conf()},0)};
+  /* o valor cobrado pelo banco já estava na fatura: a diferença é calculada ao abrir, sem precisar digitar o total de novo */
+  if(totalCerto){manual=true;calcResto()}
   marca();conf();
 }
 function abrirPagarFatura(it){
@@ -5819,7 +5821,7 @@ function abrirPagar(d,it){
   if(d.e_fatura&&it&&it.compras){$('p-titulo').textContent='Pagar '+(d.descricao||'fatura').replace(/^Fatura/,'fatura');var npv=it.compras.filter(function(x){return x.realizado_c==null&&!compraFeita(x)}).length;
     $('p-desc').textContent=npv?'':'Soma das compras: '+fmtR(it.compras.reduce(function(t,x){return t+valCompra(x)},0))+'.';$('p-desc').hidden=!!npv}
   $('p-valor').value=moneyInput(val);$('p-data').value=hojeStr();$('p-valor').oninput=null;$('p-vrot').textContent='Valor (R$)';
-  if(d.e_fatura&&it&&it.compras)pPrevistas(it,d.realizado_c==null&&!(d.previsto_c>0));else{$('p-prev').hidden=true;$('p-prev').textContent='';state.pagando.prev=[]}
+  if(d.e_fatura&&it&&it.compras)pPrevistas(it,d.realizado_c==null&&!(d.previsto_c>0),d.realizado_c!=null);else{$('p-prev').hidden=true;$('p-prev').textContent='';state.pagando.prev=[]}
   $('dlg-pagar').showModal();foco($('p-prev').hidden?$('p-valor'):$('p-prev').querySelector('input'),1);
 }
 async function confirmarPagar(ev){
