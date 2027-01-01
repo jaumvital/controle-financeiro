@@ -769,6 +769,8 @@ ul.lista>li.r-it,.r-it{display:grid!important;grid-template-columns:minmax(0,1fr
 .sec-t{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 4px 0;font-weight:600}
 /* Mobile: diálogos e grades nunca passam da largura da tela */
 html,body{overflow-x:hidden;max-width:100%}
+/* clip corta o que passa da largura sem criar caixa de rolagem: com hidden, o iPhone desenha o cursor fora do campo quando o teclado sobe */
+@supports (overflow:clip){html,body{overflow-x:clip}}
 @media (max-width:640px){
   dialog,dialog.dlg-largo{width:100%;max-width:100%;left:0;right:0;box-sizing:border-box;overflow-x:hidden}
 }
@@ -2178,7 +2180,10 @@ details.rq .nota-p{margin:6px 0 0}
   var tmCur=null;
   function redesenhaCursor(){clearTimeout(tmCur);tmCur=setTimeout(function(){var a=document.activeElement;
     if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||!/^(text|search|tel|url|email|password|number|)$/.test(a.type||'')&&a.tagName==='INPUT')return;
-    try{var i=a.selectionStart,f=a.selectionEnd;if(i==null)return;a.setSelectionRange(i,f)}catch(x){}},120)}
+    try{var i=a.selectionStart,f=a.selectionEnd;if(i==null)return;
+      /* muda o campo por um instante (força novo layout) e reaplica a seleção: o Safari recalcula onde desenhar o cursor */
+      a.style.transform='translateZ(0)';void a.offsetHeight;a.setSelectionRange(f,f);a.setSelectionRange(i,f);
+      requestAnimationFrame(function(){a.style.transform=''})}catch(x){}},120)}
   if(window.visualViewport){window.visualViewport.addEventListener('resize',redesenhaCursor);window.visualViewport.addEventListener('scroll',redesenhaCursor)}
   document.addEventListener('focusin',function(){setTimeout(redesenhaCursor,350)});
   setInterval(ajusta,500);ajusta();
