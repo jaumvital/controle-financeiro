@@ -1417,8 +1417,7 @@ button:active:not(:disabled),.sino:active,.fab:active{transform:scale(.96)}
   .fab{bottom:calc(92px + env(safe-area-inset-bottom,0px) + var(--nav-lift,0px))!important}
   .conteudo{padding-bottom:calc(116px + var(--nav-lift,0px))!important}
 }
-@media (max-width:640px){dialog{margin-bottom:var(--nav-lift,0px)!important;max-height:calc(92vh - var(--nav-lift,0px))!important;box-shadow:0 var(--nav-lift,0px) 0 0 var(--surface)!important}
-  html.kb-on dialog{margin-bottom:0!important;box-shadow:none!important;max-height:92vh!important}}
+@media (max-width:640px){dialog{margin-bottom:var(--nav-lift,0px)!important;max-height:calc(92vh - var(--nav-lift,0px))!important;box-shadow:0 var(--nav-lift,0px) 0 0 var(--surface)!important}}
 /* menu e botão + em camada própria: no iPhone, elementos fixos às vezes deixam de ser redesenhados quando outra parte da tela anima */
 /* .nav e .fab SEM camada própria (sem transform/translateZ/will-change): ver o item 1 do bloco "LEIA ANTES DE MEXER" acima */
 
@@ -2174,11 +2173,14 @@ details.rq .nota-p{margin:6px 0 0}
   var fab=document.getElementById('fab'),ly=window.scrollY||0;
   if(fab)window.addEventListener('scroll',function(){var y=window.scrollY||0;if(Math.abs(y-ly)<8)return;fab.classList.toggle('oculto',y>ly&&y>120);ly=y},{passive:true});
   if(window.visualViewport)window.visualViewport.addEventListener('resize',ajusta);
-  /* teclado aberto: a barra do Claude some e a folga de 62 px da janela de baixo vira um vão entre a janela e o teclado.
-     Com o teclado (área visível bem menor que a página), a janela encosta no teclado. */
-  function teclado(){var vv=window.visualViewport;if(!vv)return;var aberto=window.innerHeight-vv.height>150;document.documentElement.classList.toggle('kb-on',aberto)}
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',teclado);window.visualViewport.addEventListener('scroll',teclado)}
-  document.addEventListener('focusout',function(){setTimeout(teclado,250)});
+  /* iPhone: quando o teclado sobe e a tela se reacomoda, o cursor piscante fica desenhado no lugar antigo (fora do campo).
+     Depois que a área visível para de mudar, reaplica a seleção do campo em foco: o Safari redesenha o cursor no lugar certo. */
+  var tmCur=null;
+  function redesenhaCursor(){clearTimeout(tmCur);tmCur=setTimeout(function(){var a=document.activeElement;
+    if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||!/^(text|search|tel|url|email|password|number|)$/.test(a.type||'')&&a.tagName==='INPUT')return;
+    try{var i=a.selectionStart,f=a.selectionEnd;if(i==null)return;a.setSelectionRange(i,f)}catch(x){}},120)}
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',redesenhaCursor);window.visualViewport.addEventListener('scroll',redesenhaCursor)}
+  document.addEventListener('focusin',function(){setTimeout(redesenhaCursor,350)});
   setInterval(ajusta,500);ajusta();
 })();
 /* "R$" menor: nos valores grandes, separa o símbolo do número num <span class="rs">. Só aparência; o texto lido continua "R$ 1.234,56".
