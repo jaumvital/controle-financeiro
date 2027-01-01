@@ -769,8 +769,6 @@ ul.lista>li.r-it,.r-it{display:grid!important;grid-template-columns:minmax(0,1fr
 .sec-t{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 4px 0;font-weight:600}
 /* Mobile: diálogos e grades nunca passam da largura da tela */
 html,body{overflow-x:hidden;max-width:100%}
-/* clip corta o que passa da largura sem criar caixa de rolagem: com hidden, o iPhone desenha o cursor fora do campo quando o teclado sobe */
-@supports (overflow:clip){html,body{overflow-x:clip}}
 @media (max-width:640px){
   dialog,dialog.dlg-largo{width:100%;max-width:100%;left:0;right:0;box-sizing:border-box;overflow-x:hidden}
 }
@@ -2151,6 +2149,10 @@ details.rq .nota-p{margin:6px 0 0}
 .p-rb{all:unset;cursor:pointer;font-size:11.5px;font-weight:700;color:var(--vd);text-decoration:underline;text-underline-offset:2px}
 .p-pl.resto .p-rb{text-decoration:none;color:#8A5A12;background:#F6E2BD;border-radius:99px;padding:0 7px}
 .p-pl.resto input{border-color:#E9A23B;background:#FFFBF2}
+/* cursor próprio nos campos de texto (ver "cursor próprio" no script) */
+html.cur-app input[type=text],html.cur-app input[type=search]{caret-color:transparent}
+html.cur-app input.cur-on{background-image:linear-gradient(var(--accent),var(--accent))!important;background-repeat:no-repeat!important;background-position:var(--cx) 50%!important;background-size:2px var(--ch);animation:curPisca 1.1s steps(1,end) infinite}
+@keyframes curPisca{0%{background-size:2px var(--ch)}50%,100%{background-size:0 0}}
 </style>
 <script>
 /* Medido no iPhone (app do Claude, tela 874): a página recebe 826 de altura (tela menos a barra de status).
@@ -2175,17 +2177,6 @@ details.rq .nota-p{margin:6px 0 0}
   var fab=document.getElementById('fab'),ly=window.scrollY||0;
   if(fab)window.addEventListener('scroll',function(){var y=window.scrollY||0;if(Math.abs(y-ly)<8)return;fab.classList.toggle('oculto',y>ly&&y>120);ly=y},{passive:true});
   if(window.visualViewport)window.visualViewport.addEventListener('resize',ajusta);
-  /* iPhone: quando o teclado sobe e a tela se reacomoda, o cursor piscante fica desenhado no lugar antigo (fora do campo).
-     Depois que a área visível para de mudar, reaplica a seleção do campo em foco: o Safari redesenha o cursor no lugar certo. */
-  var tmCur=null;
-  function redesenhaCursor(){clearTimeout(tmCur);tmCur=setTimeout(function(){var a=document.activeElement;
-    if(!a||!/^(INPUT|TEXTAREA)$/.test(a.tagName)||!/^(text|search|tel|url|email|password|number|)$/.test(a.type||'')&&a.tagName==='INPUT')return;
-    try{var i=a.selectionStart,f=a.selectionEnd;if(i==null)return;
-      /* muda o campo por um instante (força novo layout) e reaplica a seleção: o Safari recalcula onde desenhar o cursor */
-      a.style.transform='translateZ(0)';void a.offsetHeight;a.setSelectionRange(f,f);a.setSelectionRange(i,f);
-      requestAnimationFrame(function(){a.style.transform=''})}catch(x){}},120)}
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',redesenhaCursor);window.visualViewport.addEventListener('scroll',redesenhaCursor)}
-  document.addEventListener('focusin',function(){setTimeout(redesenhaCursor,350)});
   setInterval(ajusta,500);ajusta();
 })();
 /* "R$" menor: nos valores grandes, separa o símbolo do número num <span class="rs">. Só aparência; o texto lido continua "R$ 1.234,56".
@@ -2312,6 +2303,31 @@ document.addEventListener('input',function(e){var el=e.target;if(!ehValor(el)||e
   try{el.setSelectionRange(el.value.length,el.value.length)}catch(x){}
 });
 document.addEventListener('focusin',function(e){var el=e.target;if(!ehValor(el))return;setTimeout(function(){if(document.activeElement!==el)return;try{el.select()}catch(x){}},30)});
+/* cursor próprio, só no toque e dentro do app do Claude: ali o iPhone desenha o cursor piscante fora do campo.
+   O do sistema fica transparente e este é o fundo do próprio campo, então não tem como se soltar dele. */
+(function(){
+  var dentro=true;try{dentro=window.self!==window.top}catch(e){}
+  if(!TOQUE||!dentro)return;
+  document.documentElement.classList.add('cur-app');
+  var reg=null,at=null,PR=['--cx','--ch'];
+  function serve(el){return el&&el.tagName==='INPUT'&&/^(text|search)$/.test(el.type)}
+  function larg(el,t){
+    if(!reg){reg=document.createElement('span');reg.setAttribute('aria-hidden','true');reg.style.cssText='position:absolute;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none'}
+    var c=getComputedStyle(el);['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','fontVariantNumeric','fontFeatureSettings'].forEach(function(k){reg.style[k]=c[k]});
+    reg.textContent=t;(el.closest('dialog')||document.body).appendChild(reg);var w=reg.getBoundingClientRect().width;reg.remove();return w}
+  function limpa(el){el.classList.remove('cur-on');PR.forEach(function(k){el.style.removeProperty(k)})}
+  function poe(){
+    var el=document.activeElement;if(at&&at!==el){limpa(at);at=null}
+    if(!serve(el))return;at=el;
+    var i=el.selectionStart,f=el.selectionEnd;if(i==null||i!==f){limpa(el);return}   /* texto selecionado: sem cursor */
+    var c=getComputedStyle(el),pl=parseFloat(c.paddingLeft)||0,pr=parseFloat(c.paddingRight)||0,W=el.getBoundingClientRect().width-(parseFloat(c.borderLeftWidth)||0)-(parseFloat(c.borderRightWidth)||0),t=el.value,tot=larg(el,t),antes=larg(el,t.slice(0,i)),ini=pl;
+    if(tot<W-pl-pr){if(c.textAlign==='right'||c.textAlign==='end')ini=W-pr-tot;else if(c.textAlign==='center')ini=(W-tot)/2}
+    var x=Math.max(1,Math.min(W-3,ini+antes-(el.scrollLeft||0)));
+    el.style.setProperty('--cx',x.toFixed(1)+'px');el.style.setProperty('--ch',(parseFloat(c.fontSize)*1.25).toFixed(1)+'px');el.classList.add('cur-on')}
+  function logo(){requestAnimationFrame(poe)}
+  ['focusin','focusout','input','keyup','click'].forEach(function(t){document.addEventListener(t,logo)});
+  document.addEventListener('selectionchange',logo);document.addEventListener('scroll',logo,true);
+})();
 /* desempenho: os resultados por mês ficam guardados enquanto a lista de lançamentos daquele mês for a mesma
    (cada atualização do banco cria uma lista nova, então nada fica desatualizado). CALCV muda quando as formas
    de pagamento mudam, porque o cálculo da fatura depende de qual pagamento é crédito. Os resultados são só lidos. */
